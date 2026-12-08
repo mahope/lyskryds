@@ -46,6 +46,10 @@ Dijkstra over den retningsbestemte graf (ensretning respekteres) med kantvægten
 enhver realistisk køretid, er costen i praksis leksikografisk: først færrest
 passerede signalnoder, derefter kortest tid. Start og mål snappes til det
 nærmeste punkt på en vej, og ruten må forlade kanten i begge ender.
+Snap bruger et KD-træ over vejgeometrien, fortættet så der højst er 25 m mellem
+to indekspunkter langs en vej (455.000 punkter på Fyn). Et radiusopslag omkring
+det nærmeste indekspunkt finder alle kandidatveje, så snap er eksakt, også ved
+lange lige vejstykker, og tager ca. 0,2 ms.
 Det rapporterede antal lyskryds er antallet af forskellige lyskryds-klynger
 langs ruten. Ruten minimerer signalnoder, så et kryds tegnet med mange noder
 "koster" lidt mere end et kryds med én node. Det er en bevidst forenkling.
