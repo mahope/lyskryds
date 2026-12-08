@@ -24,7 +24,7 @@ from api.compress import BR_STATIC, Encoded, respond
 from api.geocode import AddressIndex
 from api.insight import compute as compute_insight
 from api.routing import Router
-from api.security import SecurityMiddleware
+from api.security import SecurityMiddleware, serverfejl
 from api.tiles import TILE_ZOOMS, IslandTiles
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -132,6 +132,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Lyskryds", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 app.add_middleware(SecurityMiddleware)
+app.add_exception_handler(Exception, serverfejl)
 
 
 @app.get("/api/adresser")

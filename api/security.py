@@ -5,7 +5,7 @@ from threading import Lock
 from time import monotonic
 
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, PlainTextResponse
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -69,17 +69,26 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             )
         else:
             response = await call_next(request)
-        response.headers["Content-Security-Policy"] = (
-            DOCS_CSP if request.url.path in {"/api/docs", "/redoc", "/docs/oauth2-redirect"} else CSP
-        )
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = (
-            "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), "
-            "accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), "
-            "display-capture=(), clipboard-read=(), clipboard-write=(self), "
-            "encrypted-media=(), fullscreen=(), midi=(), picture-in-picture=(), "
-            "screen-wake-lock=(), xr-spatial-tracking=()"
-        )
-        response.headers["X-Frame-Options"] = "DENY"
-        return response
+        return sikkerhedsheadere(request, response)
+
+
+def sikkerhedsheadere(request, response):
+    response.headers["Content-Security-Policy"] = (
+        DOCS_CSP if request.url.path in {"/api/docs", "/redoc", "/docs/oauth2-redirect"} else CSP
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = (
+        "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), "
+        "accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), "
+        "display-capture=(), clipboard-read=(), clipboard-write=(self), "
+        "encrypted-media=(), fullscreen=(), midi=(), picture-in-picture=(), "
+        "screen-wake-lock=(), xr-spatial-tracking=()"
+    )
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+async def serverfejl(request, exc):
+    # Starlettes ydre ServerErrorMiddleware kalder handleren ved uventede fejl.
+    return sikkerhedsheadere(request, PlainTextResponse("Internal Server Error", status_code=500))

@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Sikkerhed (#41): CSP og sikkerhedsheadere, 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Sæt `FORWARDED_ALLOW_IPS` til Traefiks betroede IP/CIDR (standard: `127.0.0.1,::1`, aldrig `*`).
+- Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Sæt `FORWARDED_ALLOW_IPS` til Traefiks betroede IP/CIDR (standard: `127.0.0.1,::1`, aldrig `*`).
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).

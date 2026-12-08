@@ -18,6 +18,23 @@ def test_sikkerhedsheadere(url):
     assert r.headers["x-frame-options"] == "DENY"
 
 
+def test_sikkerhedsheadere_ved_uventet_serverfejl(monkeypatch):
+    def fejl():
+        raise RuntimeError("Syntetisk testfejl")
+
+    monkeypatch.setattr(main, "ROUTER", object())
+    monkeypatch.setattr(main, "ADDR", object())
+    monkeypatch.setattr(main, "_indsigt_cached", fejl)
+    r = TestClient(main.app, raise_server_exceptions=False).get("/api/indsigt")
+    assert r.status_code == 500
+    assert "Syntetisk testfejl" not in r.text
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "geolocation=(self)" in r.headers["permissions-policy"]
+    assert r.headers["x-frame-options"] == "DENY"
+
+
 def test_klientbudget_paa_tvaers_af_endpoints(monkeypatch):
     now = security.monotonic()
     monkeypatch.setattr(security, "monotonic", lambda: now)
