@@ -74,6 +74,32 @@ Det rapporterede antal lyskryds er antallet af forskellige lyskryds-klynger
 langs ruten. Ruten minimerer signalnoder, så et kryds tegnet med mange noder
 "koster" lidt mere end et kryds med én node. Det er en bevidst forenkling.
 
+Søgningen (#1) er en hybrid. På korte ture (luftlinje under 80 km) bruges A* i ren Python
+med `heapq` og luftlinje / 130 km/t som heuristik; den stopper, når målet er fundet, og
+udvider kun en lille del af grafen. Uden lyskryds bruges A* kun, når start og mål ligger på
+samme ø (så findes der som regel en rute uden lyskryds). Ellers, og når A* når sit loft
+(40.000 udvidede knuder, 15.000 uden lyskryds), bruges scipys Dijkstra (C), som altid
+regner hele grafen igennem. Grunden: lyskrydsstraffen på 10⁷ s kan ikke ses af
+heuristikken, så en rute, der skal gennem et lyskryds, får A* til at udvide hele øen
+(1,5-2 s i Python mod 0,1-0,2 s i scipy). Heuristikken er admissibel: buernes tid er
+mindst længde / 130 km/t, og øst-vest-afstande regnes med cos ved den nordligste bredde.
+En test sammenligner A* og Dijkstra på tilfældige ruter i begge varianter.
+
+Målt på hele Danmark (ms pr. rute, scipy alene → hybrid):
+
+| Rute | Uden lyskryds | Hurtigste |
+|---|---|---|
+| Odense, 4 km | 218 → 189 (scipy) | 194 → 8 (A*) |
+| Aarhus C, 2 km | 190 → 201 (scipy) | 185 → 3 (A*) |
+| København, Nørrebro-Valby, 5 km | 101 → 100 (scipy) | 93 → 16 (A*) |
+| Nyborg-Middelfart, 78 km | 105 → 29 (A*) | 91 → 55 (A*) |
+| Esbjerg-Kolding, 72 km | 199 → 249 (A* når loftet) | 193 → 37 (A*) |
+| København-Aarhus, 300 km | 117 → 111 (scipy) | 103 → 105 (scipy) |
+| Skagen-Gedser, 590 km | 208 → 217 (scipy) | 200 → 194 (scipy) |
+
+`/api/rute` beregner altid begge varianter, og summen pr. kald er aldrig blevet langsommere
+(Odense 412 → 197 ms, Esbjerg-Kolding 392 → 286 ms).
+
 ### Ø-statistik, Fyn (OSM-udtræk 2026-12-08)
 
 | | |
@@ -189,7 +215,8 @@ før kun Cloudflares 4 timers browser-cache.
 `/indsigt` sender videre til `/indsigt.html`.
 
 Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
-`node --test`). Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
+`node --test`). CI (`.forgejo/workflows/ci.yml`) kører begge dele, pyflakes-tjek (ruff
+`--select F`) og frontend-buildet ved hvert push til Forgejo, på alle grene. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 
@@ -215,13 +242,13 @@ Målt 8/12-26 (#9) på en server med 16 GB RAM:
 | Lyskryds / øer | 3.995 / 4.978 | 346 / 452 |
 | Adresseindeks i Docker-imaget | 514 MB, 30 s, 2,2 GB RAM | – |
 | API efter opstart (RSS) | ca. 0,8 GB (7 s opstart) | ca. 0,4 GB |
-| Rute (begge varianter) | 0,1-0,2 s hver | – |
+| Rute (begge varianter) | 3-250 ms hver (A* på korte ture) | – |
 | Ø-info (`/api/oe`) | 0,6-0,7 s (caches) | – |
 | Opland 30 min | 0,2 s | 0,3 s |
 | Indsigt | 2,3 s (caches) | 0,4 s |
 | Oversigt over øerne | 0,5 MB med brotli | – |
 
-Routing med scipys Dijkstra er hurtig nok på hele landet, så A* (#1) er ikke nødvendig.
+Routing er hurtig nok på hele landet; korte ture går med A* (se "Sådan beregnes ruten").
 
 Output i `data/<region>/`:
 - `graph.npz`: routing-graf med knuder (kryds, vejender, signalnoder) og kanter
