@@ -218,9 +218,9 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .note { margin: 0; font-size: 16px; color: var(--ink-2); }
 .note strong { color: var(--ink); }
 
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn-secondary {
-  flex: 1; min-height: 44px; padding: 0 14px; cursor: pointer;
+  flex: 1 1 96px; min-height: 44px; padding: 0 14px; cursor: pointer;
   border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--paper);
   font-weight: 650; font-size: 14px;
 }
