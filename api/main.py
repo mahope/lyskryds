@@ -5,16 +5,21 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
+from email.utils import formatdate
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.compress import BR_STATIC, Encoded, respond
 from api.geocode import AddressIndex
 from api.routing import Router
 
@@ -28,6 +33,10 @@ STATS: dict | None = None
 ROUTER: Router | None = None
 ADDR: AddressIndex | None = None
 READY = False  # først True, når data er loadet og routeren er varmet op
+DATA_FILES = ("islands.geojson", "signals.geojson")
+DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
+ROUTE_CACHE_SIZE = 256
+ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
 
 
 def load_data() -> None:
@@ -42,8 +51,24 @@ def load_data() -> None:
         ROUTER.warmup()
     if (DATA_DIR / "addresses.tsv.gz").exists():
         ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
+    files = {}
+    for name in DATA_FILES:
+        path = DATA_DIR / name
+        if path.exists():
+            enc = Encoded(path.read_bytes(), "application/geo+json", br_quality=BR_STATIC)
+            enc.variant("gzip")  # hurtig; brotli (sekunder) laves i baggrunden nedenfor
+            files[name] = (enc, formatdate(path.stat().st_mtime, usegmt=True))
+    DATA_CACHE.clear(); DATA_CACHE.update(files)
+    _route_cached.cache_clear()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
+    threading.Thread(target=_brotli_data, args=(files,), daemon=True, name="brotli-data").start()
+
+
+def _brotli_data(files: dict) -> None:
+    """Brotli-komprimér datafilerne én gang; indtil da får klienterne gzip."""
+    for enc, _ in files.values():
+        enc.variant("br")
 
 
 def _log_load_fejl(task: asyncio.Task) -> None:
@@ -72,23 +97,38 @@ def adresser(q: str = Query(..., min_length=2, max_length=120), limit: int = Que
     return ADDR.search(q, limit=limit)
 
 
-@app.get("/api/rute")
-def rute(fra: str = Query(..., description="lon,lat"), til: str = Query(..., description="lon,lat")):
-    if ROUTER is None:
-        raise HTTPException(503, "Routing-graf mangler")
-    try:
-        a = tuple(float(x) for x in fra.split(","))
-        b = tuple(float(x) for x in til.split(","))
-        assert len(a) == 2 and len(b) == 2
-    except (ValueError, AssertionError):
-        raise HTTPException(400, "fra/til skal være 'lon,lat'")
+def _parse_lonlat(s: str) -> tuple[float, float]:
+    parts = [float(x) for x in s.split(",")]
+    if len(parts) != 2 or not all(map(math.isfinite, parts)):
+        raise ValueError(s)
+    return round(parts[0], ROUTE_DECIMALS), round(parts[1], ROUTE_DECIMALS)
+
+
+@lru_cache(maxsize=ROUTE_CACHE_SIZE)
+def _route_cached(a: tuple[float, float], b: tuple[float, float]) -> Encoded:
+    """Begge ruter som færdigt JSON-body. Fejl (HTTPException) caches ikke."""
     uden = ROUTER.route(a, b, avoid=True)
     normal = ROUTER.route(a, b, avoid=False)
     if "fejl" in uden:
         raise HTTPException(422, uden["fejl"])
     if max(uden["snap_m"]) > 3000:
         raise HTTPException(422, "Adressen ligger for langt fra vejnettet i regionen")
-    return {"uden_lyskryds": uden, "normal": normal}
+    body = json.dumps({"uden_lyskryds": uden, "normal": normal},
+                      ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Encoded(body, "application/json")
+
+
+@app.get("/api/rute")
+def rute(request: Request, fra: str = Query(..., description="lon,lat"),
+         til: str = Query(..., description="lon,lat")):
+    if ROUTER is None:
+        raise HTTPException(503, "Routing-graf mangler")
+    try:
+        a, b = _parse_lonlat(fra), _parse_lonlat(til)
+    except ValueError:
+        raise HTTPException(400, "fra/til skal være 'lon,lat'")
+    # Ruten afhænger kun af data i imaget, så den må gerne caches en time
+    return respond(request, _route_cached(a, b), {"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/health")
@@ -105,15 +145,20 @@ def stats():
     return STATS
 
 
-@app.get("/data/{name}")
-def data_file(name: str):
-    if name not in ("islands.geojson", "signals.geojson"):
+@app.api_route("/data/{name}", methods=["GET", "HEAD"])
+def data_file(request: Request, name: str):
+    if name not in DATA_FILES:
         raise HTTPException(404)
+    headers = {"Cache-Control": "public, max-age=3600"}
+    cached = DATA_CACHE.get(name)
+    if cached is not None:
+        enc, last_modified = cached
+        # brotli bruges først, når baggrundstråden har lavet den (ellers gzip)
+        return respond(request, enc, {**headers, "Last-Modified": last_modified}, lazy_br=False)
     path = DATA_DIR / name
     if not path.exists():
         raise HTTPException(404)
-    return FileResponse(path, media_type="application/geo+json",
-                        headers={"Cache-Control": "public, max-age=3600"})
+    return FileResponse(path, media_type="application/geo+json", headers=headers)  # under opstart
 
 
 if STATIC_DIR.exists():
