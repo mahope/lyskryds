@@ -19,8 +19,9 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from api.compress import BR_STATIC, Encoded, respond
+from api.compress import BR_STATIC, Encoded, accepted, respond
 from api.geocode import AddressIndex
 from api.insight import compute as compute_insight
 from api.routing import Router
@@ -381,13 +382,31 @@ class Frontend(StaticFiles):
     """Vite-bygget: filer i assets/ har hash i navnet og må caches for altid. HTML-siderne
     peger på de hashede filer og skal altid genvalideres; uden header kan en browser
     heuristisk cache en gammel side (ud fra Last-Modified), der efter et deploy peger på
-    assets, som ikke findes længere. Assets fik før kun Cloudflares 4 timers browser-cache."""
+    assets, som ikke findes længere. Assets fik før kun Cloudflares 4 timers browser-cache.
+    JS og CSS kan være forkomprimeret med brotli ved build; øvrige klienter får som før gzip."""
 
     async def get_response(self, path, scope):
-        resp = await super().get_response(path, scope)
+        immutable = path.startswith("assets/")
+        media_type = {".js": "text/javascript", ".css": "text/css"}.get(Path(path).suffix) if immutable else None
+        resp = None
+        if media_type:
+            request = Request(scope)
+            # Behold almindelig FileResponse til byte-intervaller og builds uden sidefiler.
+            if "range" not in request.headers and "br" in accepted(request.headers.get("accept-encoding")):
+                try:
+                    resp = await super().get_response(path + ".br", scope)
+                except StarletteHTTPException as exc:
+                    if exc.status_code != 404:
+                        raise
+                if resp is not None and resp.status_code == 200:
+                    resp.headers["Content-Encoding"] = "br"
+                    resp.headers["Content-Type"] = media_type + "; charset=utf-8"
+        if resp is None:
+            resp = await super().get_response(path, scope)
         if resp.status_code in (200, 304):
-            immutable = path.startswith("assets/")
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if immutable else "no-cache"
+            if media_type:
+                resp.headers.add_vary_header("Accept-Encoding")
         return resp
 
 

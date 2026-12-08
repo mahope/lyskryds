@@ -40,6 +40,7 @@ export function pwa() {
       const paths = readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter(file => file.isFile())
         .map(file => "/" + resolve(file.parentPath, file.name).slice(dir.length + 1))
+        .filter(path => !path.endsWith(".br"))
         .filter(path => /^\/(assets\/|icons\/)/.test(path) ||
           ["/index.html", "/indsigt.html", "/offline.html", "/manifest.webmanifest"].includes(path))
         .sort();

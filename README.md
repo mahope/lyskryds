@@ -80,6 +80,48 @@ To ting:
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
+- Frontend-ydelse (#36): JS og CSS, inklusive kortets worker, komprimeres med
+  Brotli ved build. Klienter uden Brotli får som før gzip.
+
+### Første kort (#36)
+
+Lokal Playwright-måling mod Fyn, median af tre kolde mobilindlæsninger
+(390 × 844, CPU 4×, 1,6 Mbit/s ned, 750 kbit/s op, 150 ms forsinkelse).
+Korttiden måles ved MapLibres første fuldt tegnede grundkort (`load`).
+
+| Måling | Før | Efter |
+|---|---:|---:|
+| LCP | 540 ms | 532 ms |
+| Første tegnede kort | 13,98 s | 13,58 s |
+| JS inkl. worker, gzip | 460,4 kB | 460,4 kB |
+| JS inkl. worker, komprimeret payload | 460,4 kB (gzip) | 379,9 kB (Brotli) |
+
+Den komprimerede JS-payload er 17,5 % mindre; LCP er i praksis uændret.
+JS-størrelserne er summen af svarindholdet for hver unik lokal JS-URL (inkl.
+worker) fundet under navigationerne, hentet separat med `Accept-Encoding: gzip`
+eller `br, gzip`. Det er ikke browserens samlede netværkstrafik.
+
+Gentag førmålingen i en separat arbejdskopi med commit
+`a3029ab4d12a2e5f6c0e7d9b112609a5a46c6734` som udgangspunkt. Tilføj kun
+målescriptet og markeringen `performance.mark("kort-klar")` som første linje
+i kortets `load`-handler, præcis som ved eftermålingen. Behold den oprindelige
+server og Vite-konfiguration:
+
+```sh
+git diff a3029ab4d12a2e5f6c0e7d9b112609a5a46c6734 b4461933b9fd415d384a9f1f1fdd385872637a08 -- web/src/main.ts scripts/maal-frontend.cjs | git apply
+```
+
+Eftermålingen bruger commit `b4461933b9fd415d384a9f1f1fdd385872637a08`
+uden yderligere ændringer. Kør i begge arbejdskopier:
+
+```sh
+uv sync --frozen
+(cd web && pnpm install --frozen-lockfile && pnpm build)
+node scripts/maal-frontend.cjs
+```
+
+Playwright med Chromium skal være tilgængelig i Nodes modulsti.
+Det er en lokal måling, ikke en måling af Cloudflares produktionscache.
 
 ### Rute-eksempler, Fyn
 

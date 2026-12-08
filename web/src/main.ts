@@ -122,6 +122,8 @@ const isBig = ["==", ["get", "id"], 0];
 const isStub = ["==", ["get", "id"], -1];
 
 map.on("load", async () => {
+  // Første fuldt tegnede grundkort (målinger i scripts/maal-frontend.cjs).
+  performance.mark("kort-klar");
   map.addSource("islands", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("signals", { type: "geojson", data: "/data/signals.geojson" });
 
