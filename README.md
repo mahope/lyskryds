@@ -14,6 +14,8 @@ To ting:
 
 ## Status
 
+- Docker (#40): kun runtime i slutimaget og parallel indlæsning af vejgraf og adresseindeks. Målt med `data/dk`: diskforbrug 1,57 → 1,24 GB, komprimeret indhold 365 → 282 MB; median fra containerstart til health 200 12,93 → 10,51 s (tre starter pr. image), første rutekald 0,149 → 0,159 s.
+
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
