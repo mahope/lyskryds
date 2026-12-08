@@ -269,22 +269,41 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
   };
   // ---- Vælg Fra/Til ved at klikke på kortet (nålen i feltet). Fra efterfølges af Til.
   const hint = document.getElementById("pick-hint")!;
+  const hintText = document.getElementById("pick-hint-text")!;
+  const cancelBtn = document.getElementById("pick-cancel") as HTMLButtonElement;
   const pickBtns = [...document.querySelectorAll<HTMLButtonElement>("button.pick")];
+  const touch = window.matchMedia("(pointer: coarse)").matches;
   let picking: Key | null = null;
-  let pickBusy = false;
+  let pickSeq = 0; // øges ved hvert skift, så et forsinket svar fra et gammelt valg kasseres
+  let sheetWasOpen = true;
   const label = (k: Key) => (k === "fra" ? "Fra" : "Til");
   const setPicking = (k: Key | null) => {
+    const was = picking;
     picking = k;
+    pickSeq++;
     document.body.classList.toggle("is-picking", !!k);
     map.getCanvas().style.cursor = k ? "crosshair" : "";
     for (const b of pickBtns) b.setAttribute("aria-pressed", String(b.dataset.pick === k));
-    hint.hidden = !k;
-    hint.textContent = k ? `Klik på kortet for at vælge ${label(k)}. Esc annullerer.` : "";
-    // På mobil dækker bundarket kortet, mens man vælger
-    if (isMobile()) opts.setSheet(!k);
+    // Statusregionen bliver i DOM'en; kun klassen skifter, så skærmlæsere hører teksten
+    hint.classList.toggle("is-on", !!k);
+    cancelBtn.hidden = !k;
+    hintText.textContent = k
+      ? `${touch ? "Tryk" : "Klik"} på kortet for at vælge ${label(k)}.${touch ? "" : " Esc annullerer."}`
+      : "";
+    if (k) {
+      map.doubleClickZoom.disable(); // ellers kan et dobbeltklik sætte både Fra og Til
+      map.getContainer().dispatchEvent(new Event("lyskryds:picking")); // lukker åbne ø-popups (main.ts)
+    } else window.setTimeout(() => map.doubleClickZoom.enable(), 350);
+    // På mobil dækker bundarket kortet, mens man vælger; bagefter genskabes det, som det var
+    if (isMobile()) {
+      if (k && !was) sheetWasOpen = !document.getElementById("panel-body")!.hidden;
+      if (k) opts.setSheet(false);
+      else if (was) opts.setSheet(sheetWasOpen);
+    }
   };
   for (const b of pickBtns)
     b.addEventListener("click", () => setPicking(picking === b.dataset.pick ? null : (b.dataset.pick as Key)));
+  cancelBtn.addEventListener("click", () => setPicking(null));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && picking) setPicking(null);
   });
@@ -295,17 +314,19 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
     });
   map.on("click", async (e) => {
     const k = picking;
-    if (!k || pickBusy) return;
-    pickBusy = true;
-    hint.textContent = "Finder nærmeste vej…";
+    if (!k) return;
+    const seq = ++pickSeq;
+    hintText.textContent = "Finder nærmeste vej…";
     try {
       const r = await fetch(`/api/punkt?p=${e.lngLat.lng.toFixed(6)},${e.lngLat.lat.toFixed(6)}`);
+      if (seq !== pickSeq) return; // valget er skiftet eller annulleret imens
       if (r.status === 422) {
-        hint.textContent = "Der er ingen vej i nærheden. Klik tættere på en vej på Fyn.";
+        hintText.textContent = "Der er ingen vej i nærheden. Vælg et punkt tættere på en vej på Fyn.";
         return;
       }
       if (!r.ok) throw new Error(String(r.status));
       const pt = (await r.json()) as Addr;
+      if (seq !== pickSeq) return;
       fields[k].set({ tekst: pt.tekst, lon: pt.lon, lat: pt.lat });
       markers[k].setLngLat([pt.lon, pt.lat]).addTo(map);
       const other: Key = k === "fra" ? "til" : "fra";
@@ -315,9 +336,7 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
         if (fields[other].chosen) void calc();
       }
     } catch {
-      hint.textContent = "Punktet kunne ikke slås op. Prøv igen.";
-    } finally {
-      pickBusy = false;
+      if (seq === pickSeq) hintText.textContent = "Punktet kunne ikke slås op. Prøv igen.";
     }
   });
 
@@ -367,8 +386,12 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
   };
 
   let busy = false;
-  const calc = async () => {
-    if (busy) return;
+  let again = false; // en ny beregning blev bedt om, mens den forrige kørte
+  const calc = async (): Promise<void> => {
+    if (busy) {
+      again = true;
+      return;
+    }
     const [a, b] = await Promise.all([fields.fra.resolve(), fields.til.resolve()]);
     if (!a || !b) {
       (!a ? fields.fra : fields.til).input.focus();
@@ -402,6 +425,10 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
     } finally {
       busy = false;
       go.removeAttribute("aria-busy");
+      if (again) {
+        again = false;
+        void calc();
+      }
     }
   };
 
@@ -474,6 +501,11 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
     if (!t) fields.fra.input.value = tv;
     fields.til.set(f);
     if (!f) fields.til.input.value = fv;
+    // markørerne følger de valgte punkter
+    for (const [k, a] of [["fra", t], ["til", f]] as const) {
+      if (a) markers[k].setLngLat([a.lon, a.lat]).addTo(map);
+      else markers[k].remove();
+    }
     if (last && f && t) void calc();
   });
 

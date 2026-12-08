@@ -90,6 +90,7 @@ map.on("load", async () => {
 
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: "260px" });
   popup.on("close", () => map.setFilter("island-sel", ["==", ["get", "id"], -999]));
+  map.getContainer().addEventListener("lyskryds:picking", () => popup.remove());
   const showPopup = (lngLat: maplibregl.LngLat, title: string, text: string) => {
     const el = document.createElement("div");
     const t = document.createElement("strong");
