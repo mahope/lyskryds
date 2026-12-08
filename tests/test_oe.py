@@ -1,17 +1,8 @@
 """/api/oe: ø-info for en adresse: hvilken ø, hvor stor, og vejen til den store ø (#17)."""
 
 import numpy as np
-import pytest
-from fastapi.testclient import TestClient
 
-from api import main
 from tests.test_routing import make_graph
-
-
-@pytest.fixture(scope="module")
-def client():
-    main.load_data()
-    return TestClient(main.app)
 
 
 def test_paa_den_store_oe(client):

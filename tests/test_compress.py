@@ -4,22 +4,12 @@ import gzip
 
 import brotli
 import pytest
-from fastapi.testclient import TestClient
 
 from api import main
 from api.compress import Encoded, accepted
 
 NYBORG = "10.790238,55.312702"
 MIDDELFART = "9.735533,55.504578"
-
-
-@pytest.fixture(scope="module")
-def client():
-    main.load_data()
-    # vent på baggrundskomprimeringen, så brotli-varianten af datafilerne findes
-    for enc, _ in main.DATA_CACHE.values():
-        enc.variant("br")
-    return TestClient(main.app)
 
 
 def test_accepted_respekterer_q0():

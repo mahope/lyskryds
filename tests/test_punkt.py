@@ -1,15 +1,8 @@
 """/api/punkt: klik på kortet -> nærmeste vejpunkt og adresse (#14)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
 from api import main
-
-
-@pytest.fixture(scope="module")
-def client():
-    main.load_data()
-    return TestClient(main.app)
 
 
 def test_klik_ved_adresse_giver_vejpunkt_og_adresse(client):

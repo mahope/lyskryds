@@ -4,13 +4,11 @@ from pathlib import Path
 
 import numpy as np
 
-from api.routing import Router
-
 GRAPH = Path("data/fyn/graph.npz")
 
 
-def test_vejnavne_pr_kant():
-    r = Router(GRAPH)
+def test_vejnavne_pr_kant(router):
+    r = router
     assert r.e_name is not None and r.names is not None
     assert len(r.e_name) == len(r.e_u)
     names = set(r.names.tolist())

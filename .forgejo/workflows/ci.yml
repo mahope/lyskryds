@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       # uv henter selv Python 3.14 (.python-version) og installerer efter uv.lock
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - run: uv sync --frozen
       - run: uv run pytest -q
       # kun pyflakes-reglerne (ubrugte imports, udefinerede navne); repoet har ingen stilregler
@@ -35,6 +38,12 @@ jobs:
         with:
           node-version: 24
       - run: npm install -g pnpm@12.23.0  # som packageManager i web/package.json og Dockerfile
+      # pnpm 12 kræver nyere Node; installér først på Node 24, derefter cache.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build

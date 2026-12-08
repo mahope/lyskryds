@@ -237,7 +237,10 @@ før kun Cloudflares 4 timers browser-cache.
 
 Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
 `node --test`). CI (`.forgejo/workflows/ci.yml`) kører begge dele, pyflakes-tjek (ruff
-`--select F`) og frontend-buildet ved hvert push til Forgejo, på alle grene. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
+`--select F`) og frontend-buildet ved hvert push til Forgejo, på alle grene. API- og web-jobbene kører parallelt.
+- CI genbruger uv- og pnpm-pakkecaches; API-testene deler Fyns graf og adresseindeks, men nulstiller svarcaches mellem testene.
+
+Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 

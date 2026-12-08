@@ -1,19 +1,10 @@
 """A* (#1) giver samme rute som scipys Dijkstra og bruges kun, hvor den er hurtigst."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
 from api import routing
 from api.routing import Router
-
-GRAPH = Path("data/fyn/graph.npz")
-
-
-@pytest.fixture(scope="module")
-def router():
-    return Router(GRAPH)
 
 
 def _pairs(r, n=40, seed=7):
