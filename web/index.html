@@ -10,7 +10,10 @@
   </head>
   <body>
     <div id="map" role="region" aria-label="Kort over Fyn med lyskryds-fri øer og ruten"></div>
-    <div id="pick-hint" class="pick-hint" role="status" hidden></div>
+    <div id="pick-hint" class="pick-hint">
+      <span id="pick-hint-text" role="status"></span>
+      <button type="button" id="pick-cancel" class="pick-cancel" hidden>Annullér</button>
+    </div>
 
     <aside id="panel">
       <header class="masthead">
