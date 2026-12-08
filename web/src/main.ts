@@ -6,6 +6,7 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
+import { signalDetails } from "./signal";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -104,6 +105,7 @@ map.on("load", async () => {
   });
 
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: "260px" });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") popup.remove(); });
   popup.on("close", () => map.setFilter("island-sel", ["==", ["get", "id"], -999]));
   map.getContainer().addEventListener("lyskryds:picking", () => popup.remove());
   const opland = setupOpland(map, { setSheet });
@@ -120,8 +122,33 @@ map.on("load", async () => {
   const picking = () => document.body.classList.contains("is-picking");
   map.on("click", "signals", (e) => {
     if (picking()) return;
-    const n = (e.features?.[0]?.properties as { n: number } | undefined)?.n ?? 1;
-    showPopup(e.lngLat, "Lyskryds", `Tegnet med ${nf.format(n)} signal${n === 1 ? "" : "er"} i OpenStreetMap.`);
+    const feature = e.features?.[0];
+    if (!feature || feature.geometry.type !== "Point") return;
+    const [lon, lat] = feature.geometry.coordinates.map((c) => Number(c.toFixed(6)));
+    const { href, count } = signalDetails(lon, lat, feature.properties);
+    const details = document.createElement("div");
+    const address = document.createElement("div");
+    address.textContent = "Henter nærmeste adresse…";
+    address.setAttribute("aria-live", "polite");
+    const link = document.createElement("a");
+    link.className = "popup-link";
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Se i OpenStreetMap";
+    details.append(address);
+    if (count) {
+      const nodes = document.createElement("div");
+      nodes.textContent = count;
+      details.append(nodes);
+    }
+    details.append(link);
+    showPopup(new maplibregl.LngLat(lon, lat), "Lyskryds", "", details);
+    // Hvert opslag opdaterer kun sin egen popup, også hvis man klikker videre.
+    fetch(`/api/punkt?p=${lon},${lat}`)
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+      .then((p) => { address.textContent = p.tekst; })
+      .catch(() => { address.textContent = "Nærmeste adresse kunne ikke hentes."; });
   });
   map.on("click", "islands", (e) => {
     if (picking() || map.queryRenderedFeatures(e.point, { layers: ["signals"] }).length) return;
