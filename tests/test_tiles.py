@@ -102,6 +102,7 @@ def test_endpoints(client):
     r = client.get(f"/api/oer/11/{x}/{y}", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/geo+json")
     assert r.json()["features"]
+    assert main.BUILD in r.headers["etag"]
     assert client.get(f"/api/oer/11/{x}/{y}", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
     assert client.get("/api/oer/oversigt").json()["type"] == "FeatureCollection"
     before = main._tile_cached.cache_info().currsize

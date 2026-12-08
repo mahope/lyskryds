@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.compress import BR_STATIC, Encoded, respond
@@ -74,6 +74,7 @@ def load_data() -> None:
         ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
     TILES = IslandTiles(ROUTER) if ROUTER is not None else None
     _tile_cached.cache_clear()
+    _tile_index_cached.cache_clear()
     if TILES is not None and WARM_TILES:
         # oversigten (et par sekunder for hele landet) er det første, alle besøgende
         # henter: lav den før health melder klar, så de ikke laver den samtidig
@@ -204,12 +205,14 @@ def punkt(p: str = Query(..., description="lon,lat, fx et klik på kortet")):
 
 
 @lru_cache(maxsize=ROUTE_CACHE_SIZE)
-def _oe_cached(lon: float, lat: float) -> dict:
-    return ROUTER.island_info(lon, lat, max_snap_m=MAX_SNAP_M)
+def _oe_cached(lon: float, lat: float) -> tuple[dict, Encoded]:
+    info = ROUTER.island_info(lon, lat, max_snap_m=MAX_SNAP_M)
+    body = json.dumps(info, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return info, Encoded(body, "application/json")
 
 
 @app.get("/api/oe")
-def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
+def oe(request: Request, p: str = Query(..., description="lon,lat, fx en valgt adresse")):
     """Den lyskryds-fri ø et punkt ligger på, dens størrelse og vejen til større øer."""
     if ROUTER is None:
         raise HTTPException(503, "Routing-graf mangler")
@@ -217,10 +220,10 @@ def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
         lon, lat = _parse_lonlat(p)
     except ValueError:
         raise HTTPException(400, "p skal være 'lon,lat'")
-    info = _oe_cached(lon, lat)
+    info, enc = _oe_cached(lon, lat)
     if info["snap_m"] > MAX_SNAP_M:
         raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
-    return dict(info)  # kopi, så cachen aldrig ændres udefra
+    return respond(request, enc, {"Cache-Control": "no-cache"})
 
 
 OPLAND_MINUTTER = (5, 10, 20, 30)
@@ -232,7 +235,7 @@ def _opland_cached(lon: float, lat: float, minutter: int | None) -> Encoded:
     if ROUTER.snap(lon, lat).dist_m > MAX_SNAP_M:
         raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
     if minutter is None:
-        info = _oe_cached(lon, lat)
+        info, _ = _oe_cached(lon, lat)
         if info.get("oe") is not None and info["oe"] >= 0 and info["km"] > OPLAND_HELE_OE_MAX_KM:
             raise HTTPException(422, "Øen er for stor til at vise hele; vælg et tidsloft")
     r = ROUTER.reachable(lon, lat, None if minutter is None else minutter * 60)
@@ -274,9 +277,10 @@ def _tile_response(request: Request, z: int | None, x: int = 0, y: int = 0):
     # fliser uden veje (havet, udlandet) er ens og må ikke fylde LRU-cachen, så en
     # crawler ikke kan skubbe oversigten og de forvarmede fliser ud
     if z is not None and (x, y) not in TILES.by_tile[z]:
-        return respond(request, EMPTY_TILE, {"Cache-Control": "public, max-age=3600"})
+        return respond(request, EMPTY_TILE, {"Cache-Control": "public, max-age=3600"}, fingerprint=BUILD)
     # brotli (kvalitet 11) laves i baggrunden; indtil da gzip
-    return respond(request, _tile_cached(z, x, y), {"Cache-Control": "public, max-age=3600"}, lazy_br=False)
+    return respond(request, _tile_cached(z, x, y), {"Cache-Control": "public, max-age=3600"},
+                   lazy_br=False, fingerprint=BUILD)
 
 
 @app.get("/api/oer/oversigt")
@@ -285,13 +289,19 @@ def oer_oversigt(request: Request):
     return _tile_response(request, None)
 
 
+@lru_cache(maxsize=1)
+def _tile_index_cached() -> Encoded:
+    body = json.dumps(TILES.index(), separators=(",", ":")).encode("utf-8")
+    return Encoded(body, "application/json")
+
+
 @app.get("/api/oer/indeks")
-def oer_indeks():
+def oer_indeks(request: Request):
     """Km vej pr. ø-id (km[id]) og fliserne med indhold pr. flise-zoom, så kortet kender
     øernes størrelse og kun henter fliser, der findes."""
     if TILES is None:
         raise HTTPException(503, "Ø-data mangler")
-    return JSONResponse(TILES.index(), headers={"Cache-Control": "public, max-age=3600"})
+    return respond(request, _tile_index_cached(), {"Cache-Control": "public, max-age=3600"}, fingerprint=BUILD)
 
 
 @app.get("/api/oer/{z}/{x}/{y}")
@@ -339,14 +349,17 @@ def data_file(request: Request, name: str):
         raise HTTPException(404)
     headers = {"Cache-Control": "public, max-age=3600"}
     cached = DATA_CACHE.get(name)
-    if cached is not None:
-        enc, last_modified = cached
-        # brotli bruges først, når baggrundstråden har lavet den (ellers gzip)
-        return respond(request, enc, {**headers, "Last-Modified": last_modified}, lazy_br=False)
-    path = DATA_DIR / name
-    if not path.exists():
-        raise HTTPException(404)
-    return FileResponse(path, media_type="application/geo+json", headers=headers)  # under opstart
+    if cached is None:
+        path = DATA_DIR / name
+        if not path.exists():
+            raise HTTPException(404)
+        # Under opstart bruges samme validator som efter indlæsning af data.
+        cached = (Encoded(path.read_bytes(), "application/geo+json", br_quality=BR_STATIC),
+                  formatdate(path.stat().st_mtime, usegmt=True))
+    enc, last_modified = cached
+    # brotli bruges først, når baggrundstråden har lavet den (ellers gzip)
+    return respond(request, enc, {**headers, "Last-Modified": last_modified},
+                   lazy_br=False, fingerprint=BUILD)
 
 
 class Frontend(StaticFiles):
