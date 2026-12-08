@@ -25,3 +25,39 @@
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
+
+:root {
+  --on-ink: #ffffff;
+  --on-go: #ffffff;
+  --on-amber: #14171c;
+  --go-button: #0a7a45;
+  --go-button-hover: #075c34;
+  --map-bg: #eef0f2;
+  --field-set: #fbfcfc;
+  --island-key: linear-gradient(90deg, #e07b00 0 33%, #7b3fc4 33% 66%, #0a8fb0 66%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #edf0f5;
+  --ink-2: #d3d9e2;
+  --muted: #b2bdcb;
+  --line: #414b59;
+  --line-strong: #8492a4;
+  --paper: #191e26;
+  --wash: #252d38;
+  --go: #65d6a0;
+  --go-dark: #8de5b8;
+  --go-wash: #203b32;
+  --go-button: #14663f;
+  --go-button-hover: #0b5031;
+  --signal: #ff777a;
+  --fast: #b2bdcb;
+  --error: #ffaaa5;
+  --error-wash: #482923;
+  --big-island: #91a7c4;
+  --on-ink: #191e26;
+  --map-bg: #0c0c0c;
+  --field-set: #252d38;
+  --island-key: linear-gradient(90deg, #ff9d40 0 33%, #be92ff 33% 66%, #51cbed 66%);
+}

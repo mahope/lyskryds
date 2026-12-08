@@ -1,8 +1,11 @@
 // Indsigt-siden (#20): fragmentering pr. postdistrikt og de største lyskryds-fri øer.
 import "@fontsource-variable/overpass";
 import "./indsigt.css";
+import { setupTheme } from "./theme";
 import { type District, type Insight, islandLine, islandName, pct, perHundred, topBy } from "./insight-data";
 import { fmtKm, nf } from "./util";
+
+setupTheme();
 
 const TOP = 12;
 
