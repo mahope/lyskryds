@@ -44,7 +44,12 @@ test("ruten uden lyskryds er også hurtigst", () => {
     `Ruten uden lyskryds er også hurtigst: 2${N}lyskryds færre`);
 });
 
-test("ingen rute helt uden lyskryds: mindst N", () => {
+test("ruten med færrest lyskryds er også hurtigst", () => {
+  assert.equal(compareText(r(590, 4100, 1), r(600, 4000, 3)),
+    `Ruten med færrest lyskryds er også hurtigst: 2${N}lyskryds færre`);
+});
+
+test("ingen rute helt uden lyskryds: færrest", () => {
   assert.equal(compareText(r(1500, 20000, 2), r(900, 17900, 6)),
-    `Mindst 2${N}lyskryds: 10${N}min og 2,1${N}km længere, men 4${N}lyskryds færre`);
+    `Færrest lyskryds: 10${N}min og 2,1${N}km længere, men 4${N}lyskryds færre`);
 });

@@ -19,7 +19,7 @@ export function compareText(u: RouteStat, n: RouteStat): string {
   if (dt <= 0) {
     return `${u.lyskryds === 0 ? "Ruten uden lyskryds" : "Ruten med færrest lyskryds"} er også hurtigst: ${fewer}`;
   }
-  const head = u.lyskryds === 0 ? "Uden lyskryds" : `Mindst ${plural(u.lyskryds, "lyskryds", "lyskryds")}`;
+  const head = u.lyskryds === 0 ? "Uden lyskryds" : "Færrest lyskryds";
   return `${head}: ${costText(dt, u.distance_m - n.distance_m)}, men ${fewer}`;
 }
 
