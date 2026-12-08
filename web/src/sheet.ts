@@ -3,8 +3,12 @@ export type SheetSize = "collapsed" | "half" | "full";
 const sizes: SheetSize[] = ["collapsed", "half", "full"];
 type Heights = Record<SheetSize, number>;
 
+/** Mindste bundark: håndtaget (44 px) og lidt luft skal altid kunne ses og trykkes. */
+export const MIN_SHEET = 64;
+
 export function sheetHeights(collapsed: number, viewport: number, reserve: number): Heights {
-  const full = Math.max(0, viewport - reserve);
+  // Kortreserven må aldrig æde bundarket helt: den viger for minimumshøjden.
+  const full = Math.max(Math.min(MIN_SHEET, viewport), viewport - reserve);
   collapsed = Math.min(collapsed, full);
   return { collapsed, half: Math.min(full, Math.max(collapsed, viewport / 2)), full };
 }
