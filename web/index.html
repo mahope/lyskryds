@@ -3,14 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lyskryds</title>
-    <meta name="description" content="Find ruten uden lyskryds, og se Danmarks lyskryds-fri øer." />
+    <title>Lyskryds: kør uden at holde for rødt</title>
+    <meta name="description" content="Find bilruten uden lyskryds, og se de lyskryds-fri øer af veje." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='1' width='14' height='30' rx='4' fill='%23222'/><circle cx='16' cy='8' r='4' fill='%23e5484d'/><circle cx='16' cy='16' r='4' fill='%23555'/><circle cx='16' cy='24' r='4' fill='%23555'/></svg>" />
   </head>
   <body>
-    <main id="app">
-      <h1>Lyskryds</h1>
-      <p id="status">Det virker. Kortet kommer snart.</p>
-    </main>
+    <div id="map"></div>
+    <aside id="panel">
+      <header>
+        <h1>Lyskryds</h1>
+        <p class="lead">
+          Hver farve er en <strong>ø</strong>: veje du kan køre rundt på uden at passere et
+          eneste lyskryds. De røde prikker er lyskrydsene, der skærer øerne fra hinanden.
+        </p>
+      </header>
+
+      <section id="route" aria-labelledby="route-h">
+        <h2 id="route-h">Find ruten uden lyskryds</h2>
+        <form id="route-form" autocomplete="off">
+          <div class="field">
+            <label for="fra">Fra</label>
+            <input id="fra" name="fra" type="text" placeholder="Fx Vestergade 10, Odense" required />
+            <ul class="suggest" role="listbox" hidden></ul>
+          </div>
+          <div class="field">
+            <label for="til">Til</label>
+            <input id="til" name="til" type="text" placeholder="Fx Torvet 1, Nyborg" required />
+            <ul class="suggest" role="listbox" hidden></ul>
+          </div>
+          <button type="submit" id="go">Find rute</button>
+        </form>
+        <div id="result" aria-live="polite"></div>
+      </section>
+
+      <section id="stats" aria-labelledby="stats-h">
+        <h2 id="stats-h">Tal</h2>
+        <dl id="stats-list"><dt>Indlæser…</dt><dd></dd></dl>
+      </section>
+
+      <footer>
+        Kort: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>.
+        Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragydere.
+      </footer>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

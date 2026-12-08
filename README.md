@@ -16,6 +16,9 @@ To ting:
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
+- M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
+  nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
+  for at se dens størrelse.
 
 ### Ø-statistik, Fyn (OSM-udtræk 2026-12-08)
 
