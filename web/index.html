@@ -137,9 +137,19 @@
           Vejnet og lyskryds: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragydere.
           Kort: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>.
           <a href="https://github.com/mahope/lyskryds" target="_blank" rel="noopener">Kildekode</a>.
+          <button type="button" id="shortcut-open" class="btn-secondary" aria-keyshortcuts="?">Tastaturgenveje</button>
         </footer>
       </div>
     </aside>
+    <dialog id="shortcut-help" aria-labelledby="shortcut-heading">
+      <h2 id="shortcut-heading">Tastaturgenveje</h2>
+      <dl>
+        <dt><kbd>/</kbd></dt><dd>Gå til Fra-feltet</dd>
+        <dt><kbd>?</kbd></dt><dd>Vis tastaturgenveje</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Luk hjælpen</dd>
+      </dl>
+      <form method="dialog"><button class="btn-secondary" autofocus>Luk</button></form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

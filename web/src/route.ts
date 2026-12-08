@@ -268,6 +268,7 @@ export function setupRoute(
   map: maplibregl.Map,
   opts: {
     setSheet: (open: boolean) => void;
+    preserveInitialView: boolean;
     showOpland?: (lon: number, lat: number, km: number, from: HTMLElement) => void;
   },
 ): void {
@@ -440,7 +441,7 @@ export function setupRoute(
 
   let busy = false;
   let again = false; // en ny beregning blev bedt om, mens den forrige kørte
-  const calc = async (): Promise<void> => {
+  const calc = async (preserveView = false): Promise<void> => {
     if (busy) {
       again = true;
       return;
@@ -469,7 +470,7 @@ export function setupRoute(
       }
       const d: RouteResponse = await r.json();
       window.clearTimeout(slow);
-      show(d, a, b);
+      show(d, a, b, preserveView);
     } catch (e) {
       window.clearTimeout(slow);
       const msg = (e as Error).message;
@@ -486,7 +487,7 @@ export function setupRoute(
     }
   };
 
-  const show = (d: RouteResponse, a: Addr, b: Addr) => {
+  const show = (d: RouteResponse, a: Addr, b: Addr, preserveView: boolean) => {
     last = { d, a, b };
     const u = d.uden_lyskryds, n = d.normal;
     const same = sameRoute(d);
@@ -522,7 +523,7 @@ export function setupRoute(
       `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
       `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>`;
     result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-    fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
+    if (!preserveView) fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
 
   result.addEventListener("click", (e) => {
@@ -584,7 +585,7 @@ export function setupRoute(
   });
   if (fa) fields.fra.set(fa);
   if (ta) fields.til.set(ta);
-  if (fa && ta) void calc();
+  if (fa && ta) void calc(opts.preserveInitialView);
 }
 
 function downloadGpx(u: Route, a: Addr, b: Addr): void {

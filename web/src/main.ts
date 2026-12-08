@@ -6,6 +6,7 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
+import { parseMapHash, formatMapHash } from "./map-hash";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -17,10 +18,16 @@ const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4
 const BIG_ISLAND = "#7d93b0";
 const STUB = "#a3a9b2";
 
+// MapLibre skriver selv hash ved kortbevægelser, også under opstart.
+const initialView = parseMapHash(location.hash);
+const initialUrl = new URL(location.href);
+initialUrl.hash = initialView ? formatMapHash(initialView) : "";
+if (initialUrl.href !== location.href) history.replaceState(history.state, "", initialUrl);
+
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
-  bounds: location.hash ? undefined : REGIONS.danmark.bounds,
+  bounds: initialView ? undefined : REGIONS.danmark.bounds,
   fitBoundsOptions: { padding: mapPadding(24) },
   hash: true,
   attributionControl: false,
@@ -44,6 +51,23 @@ export function setSheet(open: boolean) {
   toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
 }
 toggle.addEventListener("click", () => setSheet(body.hidden === true));
+
+const help = document.getElementById("shortcut-help") as HTMLDialogElement;
+document.getElementById("shortcut-open")!.addEventListener("click", () => help.showModal());
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || help.open) return;
+  const target = e.target;
+  if (target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, textarea, select"))) return;
+  if (e.key === "/") {
+    e.preventDefault();
+    setSheet(true);
+    document.getElementById("fra")!.focus();
+  } else if (e.key === "?") {
+    e.preventDefault();
+    help.showModal();
+  }
+});
 
 // Hop til en region (#12); på mobil klappes panelet sammen, så kortet kan ses.
 const jumpList = document.getElementById("jump-list")!;
@@ -166,6 +190,7 @@ map.on("load", async () => {
 
   setupRoute(map, {
     setSheet,
+    preserveInitialView: initialView !== null,
     // "Vis oplandet herfra" under en valgt adresse (#21): samme opland som fra ø-popup'en
     showOpland: (lon, lat, km, from) => {
       if (!islandsToggle.checked) {
