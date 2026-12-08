@@ -333,9 +333,9 @@ def data_file(request: Request, name: str):
 
 class Frontend(StaticFiles):
     """Vite-bygget: filer i assets/ har hash i navnet og må caches for altid. HTML-siderne
-    peger på de hashede filer og skal altid genvalideres; ellers kan en browser efter et
-    deploy holde fast i en gammel side, hvis assets ikke findes længere (Cloudflare sætter
-    4 timers browser-cache på svar uden Cache-Control)."""
+    peger på de hashede filer og skal altid genvalideres; uden header kan en browser
+    heuristisk cache en gammel side (ud fra Last-Modified), der efter et deploy peger på
+    assets, som ikke findes længere. Assets fik før kun Cloudflares 4 timers browser-cache."""
 
     async def get_response(self, path, scope):
         resp = await super().get_response(path, scope)
