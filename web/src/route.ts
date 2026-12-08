@@ -1,6 +1,7 @@
 import * as maplibregl from "maplibre-gl";
 import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
 import { gpxFilename, routeGpx } from "./gpx";
+import { type IslandInfo, islandText } from "./island";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -33,6 +34,8 @@ class AddressField {
   private timer?: number;
   private spinTimer?: number;
   private ctrl?: AbortController;
+  private info: HTMLElement;
+  private infoCtrl?: AbortController;
   chosen: Addr | null = null;
   onPick: () => void = () => {};
 
@@ -43,6 +46,7 @@ class AddressField {
     this.list = combo.querySelector("ul")!;
     this.status = combo.querySelector(".dropdown-status")!;
     this.msg = document.getElementById(`${key}-msg`)!;
+    this.info = document.getElementById(`${key}-info`)!;
 
     this.input.addEventListener("input", () => this.onInput());
     this.input.addEventListener("keydown", (e) => this.onKey(e));
@@ -59,6 +63,22 @@ class AddressField {
     this.setError("");
     this.items = [];
     this.close();
+    void this.showIsland(a);
+  }
+
+  /** Vis hvilken lyskryds-fri ø adressen ligger på, og vejen til den store ø (#17). */
+  private async showIsland(a: Addr | null) {
+    this.infoCtrl?.abort();
+    this.info.textContent = "";
+    if (!a) return;
+    const ctrl = (this.infoCtrl = new AbortController());
+    try {
+      const r = await fetch(`/api/oe?p=${a.lon},${a.lat}`, { signal: ctrl.signal });
+      if (!r.ok) return;
+      this.info.textContent = islandText((await r.json()) as IslandInfo);
+    } catch {
+      /* ø-info er en bonus; fejl skjules */
+    }
   }
 
   setError(text: string) {
@@ -96,6 +116,7 @@ class AddressField {
 
   private onInput() {
     this.chosen = null;
+    void this.showIsland(null);
     this.input.parentElement!.parentElement!.classList.remove("is-set");
     this.setError("");
     window.clearTimeout(this.timer);

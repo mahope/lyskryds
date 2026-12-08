@@ -76,6 +76,7 @@ def load_data() -> None:
             files[name] = (enc, formatdate(path.stat().st_mtime, usegmt=True))
     DATA_CACHE.clear(); DATA_CACHE.update(files)
     _route_cached.cache_clear()
+    _oe_cached.cache_clear()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
     threading.Thread(target=_brotli_data, args=(files,), daemon=True, name="brotli-data").start()
@@ -172,6 +173,26 @@ def punkt(p: str = Query(..., description="lon,lat, fx et klik på kortet")):
     adr = ADDR.nearest(vlon, vlat) if ADDR is not None else None
     return {"lon": round(vlon, 6), "lat": round(vlat, 6), "vej_m": round(s.dist_m, 1),
             "tekst": _punkt_tekst(vlon, vlat, adr), "adresse": adr}
+
+
+@lru_cache(maxsize=ROUTE_CACHE_SIZE)
+def _oe_cached(lon: float, lat: float) -> dict:
+    return ROUTER.island_info(lon, lat, max_snap_m=MAX_SNAP_M)
+
+
+@app.get("/api/oe")
+def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
+    """Den lyskryds-fri ø et punkt ligger på, dens størrelse og vejen til større øer."""
+    if ROUTER is None:
+        raise HTTPException(503, "Routing-graf mangler")
+    try:
+        lon, lat = _parse_lonlat(p)
+    except ValueError:
+        raise HTTPException(400, "p skal være 'lon,lat'")
+    info = _oe_cached(lon, lat)
+    if info["snap_m"] > MAX_SNAP_M:
+        raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
+    return dict(info)  # kopi, så cachen aldrig ændres udefra
 
 
 @app.get("/api/health")
