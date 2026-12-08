@@ -13,6 +13,7 @@ To ting:
    områder sammen.
 
 ## Status
+- Installér Lyskryds som app; den åbner også uden net med en besked om, at kort og ruter kræver internet. Prøv igen genindlæser den aktuelle side.
 
 - Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre. Se [måling](#api-hukommelse).
 - Del ruten (#28): del via telefonens delingsmenu eller kopiér rutelinket.
