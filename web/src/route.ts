@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
 import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
+import { shareRoute } from "./share";
 import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
 import { directionsHtml, type Step } from "./directions";
@@ -519,14 +520,16 @@ export function setupRoute(
     const mwNote = avoidMw.checked ? `<p class="note">Ruterne undgår motorveje.</p>` : "";
     result.innerHTML = verdictHtml(u) + `<p class="compare">${esc(compareText(u, n))}</p>` + routesHtml(u, n, same) + noteHtml(u, n, same) + mwNote +
       directionsHtml(u.vejvisning, u.lyskryds === 0 ? "ruten uden lyskryds" : "ruten med færrest lyskryds") +
-      `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
-      `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
-      `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>`;
+      `<div><div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
+      `<button type="button" class="btn-secondary" data-act="share">Del ruten</button>` +
+      `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>` +
+      `<p class="share-toast" role="status"></p><div class="share-manual" hidden><label for="share-link">Kunne ikke kopiere. Kopiér linket manuelt.</label><input id="share-link" aria-label="Kopiér linket manuelt" type="text" readonly /></div></div>`;
     result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
 
-  result.addEventListener("click", (e) => {
+  let shareTimer: number | undefined;
+  result.addEventListener("click", async (e) => {
     const btn = (e.target as HTMLElement).closest("button");
     if (!btn) return;
     const k = btn.dataset.k as "uden" | "normal" | undefined;
@@ -542,11 +545,28 @@ export function setupRoute(
       fields.fra.input.focus();
     } else if (btn.dataset.act === "gpx" && last) {
       downloadGpx(last.d.uden_lyskryds, last.a, last.b);
-    } else if (btn.dataset.act === "share") {
-      navigator.clipboard?.writeText(location.href).then(
-        () => (btn.textContent = "Link kopieret"),
-        () => (btn.textContent = "Kunne ikke kopiere"),
-      );
+    } else if (btn.dataset.act === "share" && last && btn.getAttribute("aria-busy") !== "true") {
+      const data = { title: `Rute uden lyskryds: ${last.a.tekst} → ${last.b.tekst}`, url: location.href };
+      const toast = result.querySelector<HTMLElement>(".share-toast")!;
+      const manual = result.querySelector<HTMLElement>(".share-manual")!;
+      const input = manual.querySelector("input")!;
+      window.clearTimeout(shareTimer);
+      toast.textContent = "";
+      manual.hidden = true;
+      btn.setAttribute("aria-busy", "true");
+      const outcome = await shareRoute(navigator, data);
+      btn.removeAttribute("aria-busy");
+      if (!btn.isConnected) return;
+      if (outcome === "copied") {
+        toast.textContent = "Link kopieret";
+        toast.scrollIntoView({ block: "nearest" });
+        shareTimer = window.setTimeout(() => { toast.textContent = ""; }, 3000);
+      } else if (outcome === "manual") {
+        input.value = data.url;
+        manual.hidden = false;
+        input.focus();
+        input.select();
+      }
     }
   });
 

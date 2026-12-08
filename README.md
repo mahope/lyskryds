@@ -15,6 +15,7 @@ To ting:
 ## Status
 
 - Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre. Se [måling](#api-hukommelse).
+- Del ruten (#28): del via telefonens delingsmenu eller kopiér rutelinket.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).

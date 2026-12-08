@@ -241,6 +241,15 @@ input[aria-invalid="true"] { border-color: var(--error); }
 }
 .btn-secondary:hover { border-color: var(--line-strong); background: var(--wash); }
 
+.share-toast { margin: 0; font-size: 14px; font-weight: 650; }
+.share-toast:not(:empty) { margin-top: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--go-wash); color: var(--go-dark); }
+.share-manual { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.share-manual input {
+  display: block; margin-top: 4px; width: 100%; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper);
+  color: var(--ink); font: inherit; font-size: 16px;
+}
+
 .alert { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--error-wash); color: var(--error); font-size: 14px; }
 .alert strong { display: block; font-size: 16px; margin-bottom: 2px; }
 
