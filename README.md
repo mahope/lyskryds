@@ -19,6 +19,26 @@ To ting:
 - M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
   nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
   for at se dens størrelse.
+- M3: A→B-ruten. Du vælger to adresser via autocomplete, og ruten med færrest
+  lyskryds vises sammen med den hurtigste almindelige rute til sammenligning.
+
+### Rute-eksempler, Fyn
+
+| Fra → til | Færrest lyskryds | Hurtigste rute |
+|---|---|---|
+| Torvet 1, Nyborg → Østergade 1, Middelfart | **0 lyskryds**, 50 min, 77,6 km | 5 lyskryds, 47 min, 75,5 km |
+| Vestergade 10, Odense C → Centrumpladsen 1, Svendborg | **1 lyskryds**, 63 min, 64,8 km | 13 lyskryds, 30 min, 44,1 km |
+| Kongensgade 1, Odense C → Rugårdsvej 200, Odense NV | **4 lyskryds**, 30 min, 20,7 km | 13 lyskryds, 5 min, 3,4 km |
+
+### Sådan beregnes ruten
+Dijkstra over den retningsbestemte graf (ensretning respekteres) med kantvægten
+`rejsetid + 10⁷ s × [kanten ender i en signalnode]`. Fordi 10⁷ s overstiger
+enhver realistisk køretid, er costen i praksis leksikografisk: først færrest
+passerede signalnoder, derefter kortest tid. Start og mål snappes til det
+nærmeste punkt på en vej, og ruten må forlade kanten i begge ender.
+Det rapporterede antal lyskryds er antallet af forskellige lyskryds-klynger
+langs ruten. Ruten minimerer signalnoder, så et kryds tegnet med mange noder
+"koster" lidt mere end et kryds med én node. Det er en bevidst forenkling.
 
 ### Ø-statistik, Fyn (OSM-udtræk 2026-12-08)
 
@@ -59,8 +79,15 @@ Miljøvariabler:
 | `DATA_DIR`   | `data/fyn`         | Mappe med præberegnede data       |
 | `STATIC_DIR` | `web/dist`         | Bygget frontend                   |
 
-Endpoints: `GET /api/health`, `GET /api/stats`, `GET /data/islands.geojson`,
-`GET /data/signals.geojson`.
+Endpoints:
+- `GET /api/health`, `GET /api/stats`
+- `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
+- `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
+  `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` og `geometri` (GeoJSON)
+- `GET /data/islands.geojson`, `GET /data/signals.geojson`
+- `GET /api/docs`: OpenAPI-dokumentation
+
+Tests: `uv run pytest`. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 

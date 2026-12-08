@@ -11,6 +11,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.geocode import AddressIndex
+from api.routing import Router
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data" / "fyn"))
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", ROOT / "web" / "dist"))
@@ -19,8 +22,40 @@ app = FastAPI(title="Lyskryds", docs_url="/api/docs", openapi_url="/api/openapi.
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 
 STATS: dict | None = None
+ROUTER: Router | None = None
+ADDR: AddressIndex | None = None
 if (DATA_DIR / "stats.json").exists():
     STATS = json.loads((DATA_DIR / "stats.json").read_text(encoding="utf-8"))
+if (DATA_DIR / "graph.npz").exists():
+    ROUTER = Router(DATA_DIR / "graph.npz")
+if (DATA_DIR / "addresses.tsv.gz").exists():
+    ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
+
+
+@app.get("/api/adresser")
+def adresser(q: str = Query(..., min_length=2, max_length=120), limit: int = Query(8, ge=1, le=20)):
+    if ADDR is None:
+        raise HTTPException(503, "Adresseindeks mangler")
+    return ADDR.search(q, limit=limit)
+
+
+@app.get("/api/rute")
+def rute(fra: str = Query(..., description="lon,lat"), til: str = Query(..., description="lon,lat")):
+    if ROUTER is None:
+        raise HTTPException(503, "Routing-graf mangler")
+    try:
+        a = tuple(float(x) for x in fra.split(","))
+        b = tuple(float(x) for x in til.split(","))
+        assert len(a) == 2 and len(b) == 2
+    except (ValueError, AssertionError):
+        raise HTTPException(400, "fra/til skal være 'lon,lat'")
+    uden = ROUTER.route(a, b, avoid=True)
+    normal = ROUTER.route(a, b, avoid=False)
+    if "fejl" in uden:
+        raise HTTPException(422, uden["fejl"])
+    if max(uden["snap_m"]) > 3000:
+        raise HTTPException(422, "Adressen ligger for langt fra vejnettet i regionen")
+    return {"uden_lyskryds": uden, "normal": normal}
 
 
 @app.get("/api/health")

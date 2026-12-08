@@ -1,0 +1,208 @@
+"""Ruteberegning med leksikografisk cost: (antal lyskrydsnoder, rejsetid).
+
+Grafen kommer fra pipeline/build.py (graph.npz). Hver kant u->v koster
+rejsetid + BIG * [v er lyskrydsnode]. BIG er større end enhver realistisk
+rejsetid, så Dijkstra minimerer først antallet af passerede lyskrydsnoder og
+derefter tiden. Start/mål snappes til nærmeste punkt på en kant, og ruten kan
+gå ud ad begge ender af kanten.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
+
+BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
+EARTH_R = 6371008.8
+
+
+@dataclass
+class Snap:
+    edge: int
+    frac: float  # 0 = ved u, 1 = ved v (andel af kantens længde)
+    dist_m: float
+
+
+class Router:
+    def __init__(self, path: Path):
+        d = np.load(path)
+        self.v_lon = d["v_lon"]; self.v_lat = d["v_lat"]
+        self.v_signal = d["v_signal"]; self.v_cluster = d["v_cluster"]
+        self.e_u = d["e_u"].astype(np.int64); self.e_v = d["e_v"].astype(np.int64)
+        self.e_len = d["e_len"].astype(np.float64); self.e_time = d["e_time"].astype(np.float64)
+        self.e_ow = d["e_ow"]
+        self.g_start = d["g_start"]; self.g_lon = d["g_lon"]; self.g_lat = d["g_lat"]
+        self.nv = len(self.v_lon)
+        self.lat0 = float(np.radians(np.mean(self.v_lat)))
+        self.coslat = float(np.cos(self.lat0))
+
+        # retningsbestemte buer
+        fwd = self.e_ow >= 0
+        bwd = self.e_ow <= 0
+        ids = np.arange(len(self.e_u))
+        src = np.concatenate([self.e_u[fwd], self.e_v[bwd]])
+        dst = np.concatenate([self.e_v[fwd], self.e_u[bwd]])
+        eid = np.concatenate([ids[fwd], ids[bwd]])
+        keep = src != dst
+        src, dst, eid = src[keep], dst[keep], eid[keep]
+        t = np.maximum(self.e_time[eid], 0.01)
+        # behold kun den hurtigste af parallelle buer
+        order = np.lexsort((t, dst, src))
+        src, dst, eid, t = src[order], dst[order], eid[order], t[order]
+        first = np.ones(len(src), dtype=bool)
+        first[1:] = (src[1:] != src[:-1]) | (dst[1:] != dst[:-1])
+        src, dst, eid, t = src[first], dst[first], eid[first], t[first]
+        self.arc_key = src * self.nv + dst  # sorteret
+        self.arc_eid = eid
+        sig = self.v_signal[dst].astype(np.float64)
+        self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
+        self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
+
+        # KD-træ over alle geometripunkter (i meter) til snapping
+        n_pts = np.diff(self.g_start)
+        self.pt_edge = np.repeat(np.arange(len(self.e_u)), n_pts)
+        self.tree = cKDTree(self._xy(self.g_lon, self.g_lat))
+
+    def _xy(self, lon, lat):
+        lon = np.asarray(lon, dtype=np.float64); lat = np.asarray(lat, dtype=np.float64)
+        return np.column_stack([np.radians(lon) * self.coslat * EARTH_R, np.radians(lat) * EARTH_R])
+
+    def edge_coords(self, e: int) -> np.ndarray:
+        s, t = self.g_start[e], self.g_start[e + 1]
+        return np.column_stack([self.g_lon[s:t], self.g_lat[s:t]]).astype(np.float64)
+
+    def snap(self, lon: float, lat: float) -> Snap:
+        p = self._xy([lon], [lat])[0]
+        _, idxs = self.tree.query(p, k=8)
+        best = None
+        for e in {int(self.pt_edge[i]) for i in np.atleast_1d(idxs)}:
+            xy = self._xy(*self.edge_coords(e).T)
+            a, b = xy[:-1], xy[1:]
+            ab = b - a
+            l2 = np.maximum((ab ** 2).sum(1), 1e-9)
+            tt = np.clip(((p - a) * ab).sum(1) / l2, 0, 1)
+            proj = a + ab * tt[:, None]
+            dist = np.sqrt(((proj - p) ** 2).sum(1))
+            k = int(np.argmin(dist))
+            seg = np.sqrt(l2)
+            along = seg[:k].sum() + seg[k] * tt[k]
+            frac = float(along / max(seg.sum(), 1e-9))
+            if best is None or dist[k] < best.dist_m:
+                best = Snap(e, frac, float(dist[k]))
+        return best
+
+    def _partial(self, e: int, f0: float, f1: float) -> np.ndarray:
+        """Geometri langs kant e fra andel f0 til f1 (f0 > f1 = baglæns)."""
+        c = self.edge_coords(e)
+        xy = self._xy(*c.T)
+        cum = np.concatenate([[0], np.cumsum(np.sqrt((np.diff(xy, axis=0) ** 2).sum(1)))])
+        total = max(cum[-1], 1e-9)
+
+        def at(f):
+            d = f * total
+            i = int(np.clip(np.searchsorted(cum, d) - 1, 0, len(c) - 2))
+            seg = max(cum[i + 1] - cum[i], 1e-9)
+            r = (d - cum[i]) / seg
+            return c[i] + (c[i + 1] - c[i]) * r, i
+
+        p0, i0 = at(min(f0, f1)); p1, i1 = at(max(f0, f1))
+        pts = np.vstack([p0, c[i0 + 1:i1 + 1], p1])
+        return pts if f0 <= f1 else pts[::-1]
+
+    def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True) -> dict:
+        sa, sb = self.snap(*a), self.snap(*b)
+        graph = self.g_signal if avoid else self.g_time
+        ea, eb = sa.edge, sb.edge
+        # startender: (knude, startomkostning, andel vi kører til)
+        starts = []
+        for node, f_end in ((self.e_u[ea], 0.0), (self.e_v[ea], 1.0)):
+            ow = self.e_ow[ea]
+            if (f_end == 1.0 and ow < 0) or (f_end == 0.0 and ow > 0):
+                continue
+            t = abs(f_end - sa.frac) * self.e_time[ea]
+            starts.append((int(node), t + (BIG if avoid and self.v_signal[node] else 0.0), f_end))
+        ends = []
+        for node, f_end in ((self.e_u[eb], 0.0), (self.e_v[eb], 1.0)):
+            ow = self.e_ow[eb]
+            if (f_end == 1.0 and ow > 0) or (f_end == 0.0 and ow < 0):
+                continue
+            ends.append((int(node), abs(f_end - sb.frac) * self.e_time[eb], f_end))
+        if not starts or not ends:
+            return {"fejl": "Kunne ikke finde vej ved start eller mål"}
+
+        best = None
+        if ea == eb:  # samme kant: kør direkte langs den
+            ow = self.e_ow[ea]
+            if ow == 0 or (ow > 0 and sb.frac >= sa.frac) or (ow < 0 and sb.frac <= sa.frac):
+                best = (abs(sb.frac - sa.frac) * self.e_time[ea], None, None, None)
+        idx = [s[0] for s in starts]
+        dist, pred = dijkstra(graph, directed=True, indices=idx, return_predecessors=True)
+        for si, (snode, scost, sf) in enumerate(starts):
+            for enode, ecost, ef in ends:
+                c = scost + dist[si, enode] + ecost
+                if np.isfinite(c) and (best is None or c < best[0]):
+                    best = (c, si, enode, (sf, ef))
+        if best is None:
+            return {"fejl": "Ingen rute fundet mellem de to punkter"}
+
+        coords = []
+        time_s = 0.0; length = 0.0; path_nodes: list[int] = []
+        if best[1] is None:
+            coords = self._partial(ea, sa.frac, sb.frac).tolist()
+            time_s = abs(sb.frac - sa.frac) * self.e_time[ea]
+            length = abs(sb.frac - sa.frac) * self.e_len[ea]
+        else:
+            si, enode, (sf, ef) = best[1], best[2], best[3]
+            snode = starts[si][0]
+            nodes = [enode]
+            while nodes[-1] != snode:
+                p = pred[si, nodes[-1]]
+                if p < 0:
+                    return {"fejl": "Intern fejl i rutesporing"}
+                nodes.append(int(p))
+            nodes.reverse()
+            path_nodes = nodes
+            coords.extend(self._partial(ea, sa.frac, sf).tolist())
+            time_s += abs(sf - sa.frac) * self.e_time[ea]
+            length += abs(sf - sa.frac) * self.e_len[ea]
+            for u, v in zip(nodes[:-1], nodes[1:]):
+                k = np.searchsorted(self.arc_key, u * self.nv + v)
+                e = int(self.arc_eid[k])
+                c = self.edge_coords(e)
+                if self.e_u[e] != u:
+                    c = c[::-1]
+                coords.extend(c.tolist())
+                time_s += self.e_time[e]; length += self.e_len[e]
+            coords.extend(self._partial(eb, ef, sb.frac).tolist())
+            time_s += abs(ef - sb.frac) * self.e_time[eb]
+            length += abs(ef - sb.frac) * self.e_len[eb]
+
+        sig_nodes = [n for n in path_nodes if self.v_signal[n]]
+        # lyskryds = antal skift ind i en ny klynge af signalnoder langs ruten
+        lyskryds = 0; last = -2
+        for n in sig_nodes:
+            cl = int(self.v_cluster[n])
+            if cl != last:
+                lyskryds += 1
+                last = cl
+        signal_pts = [[float(self.v_lon[n]), float(self.v_lat[n])] for n in sig_nodes]
+        # fjern dubletpunkter
+        dedup = [coords[0]] if coords else []
+        for c in coords[1:]:
+            if c != dedup[-1]:
+                dedup.append(c)
+        return {
+            "tid_s": round(float(time_s), 1),
+            "distance_m": round(float(length), 1),
+            "lyskryds": lyskryds,
+            "lyskrydsnoder": len(sig_nodes),
+            "lyskryds_punkter": signal_pts,
+            "geometri": {"type": "LineString",
+                         "coordinates": [[round(x, 6), round(y, 6)] for x, y in dedup]},
+            "snap_m": [round(sa.dist_m, 1), round(sb.dist_m, 1)],
+        }
