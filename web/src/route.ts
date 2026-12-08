@@ -340,6 +340,7 @@ export function setupRoute(
     const was = picking;
     picking = k;
     pickSeq++;
+    if (k === "fra") fields.fra.revision++;
     document.body.classList.toggle("is-picking", !!k);
     map.getCanvas().style.cursor = k ? "crosshair" : "";
     for (const b of pickBtns) b.setAttribute("aria-pressed", String(b.dataset.pick === k));
@@ -555,11 +556,10 @@ export function setupRoute(
   const positionBtn = document.getElementById("min-position") as HTMLButtonElement;
   positionBtn.addEventListener("click", async () => {
     if (positionBtn.getAttribute("aria-busy") === "true") return;
-    if (picking) setPicking(null);
-    const seq = pickSeq;
+    if (picking === "fra") setPicking(null);
     const fra = fields.fra;
     const revision = fra.revision;
-    const stillCurrent = () => seq === pickSeq && revision === fra.revision;
+    const stillCurrent = () => revision === fra.revision;
     positionBtn.setAttribute("aria-busy", "true");
     fra.setError("");
     try {
