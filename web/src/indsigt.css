@@ -54,6 +54,8 @@ tbody tr:hover { background: var(--wash); }
   .page { padding: 16px 16px 48px; }
   .bar { grid-template-columns: 56px auto; }
   .minor { display: none; }
+  /* Ved stor tekst kan navnene fylde hele rulleområdet på mobil. */
+  tbody th, thead th:first-child { position: static; }
   th, td { padding: 8px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {

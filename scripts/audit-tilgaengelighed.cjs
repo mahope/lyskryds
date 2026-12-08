@@ -108,6 +108,26 @@ async function audit() {
     const overflow = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.equal(overflow[0], overflow[1]);
     console.log("Indsigt, 200 % tekst og 320 px bredde:", overflow);
+    const row = page.locator("#alle tbody tr").filter({ has: page.getByRole("rowheader", { name: "5762 Vester Skerninge", exact: true }) });
+    await row.waitFor();
+    const cells = row.locator("td");
+    assert.equal(await cells.count(), 5);
+    for (const [i, cell] of (await cells.all()).entries()) {
+      const visible = await cell.evaluate((e) => {
+        e.scrollIntoView({ block: "center", inline: "center" });
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const text = range.getBoundingClientRect();
+        const wrap = e.closest(".table-wrap").getBoundingClientRect();
+        const y = (text.top + text.bottom) / 2;
+        return text.left >= wrap.left && text.right <= wrap.right &&
+          [text.left + 1, (text.left + text.right) / 2, text.right - 1]
+            .every((x) => e.contains(document.elementFromPoint(x, y)));
+      });
+      if (i === 0) await page.screenshot({ path: `${dir}/35-efter-indsigt-tekst200.png` });
+      assert.ok(visible, `Statistik for 5762 Vester Skerninge kan ikke læses: ${await cell.textContent()}`);
+    }
+    console.log("Indsigt, alle statistikceller for 5762 Vester Skerninge er synlige efter rulning: OK");
   } finally {
     await browser?.close();
     server.kill("SIGTERM");

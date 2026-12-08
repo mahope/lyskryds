@@ -41,7 +41,20 @@ Scriptet starter og stopper selv den lokale server. Det kontrollerer også
 springlink via Tab og Enter, den annoncerede rutestatus, vis/skjul,
 spinnerens animation og vandret overløb ved 200 % tekststørrelse (1280 px
 og 320 px) samt ved 320 px i normal tekststørrelse. Indsigt kontrolleres
-ligeledes ved 320 px og 200 % tekst.
+ligeledes ved 320 px og 200 % tekst. Alle fem statistikceller i rækken
+5762 Vester Skerninge kontrolleres efter vandret rulning: teksten skal være
+inden for rulleområdet, og dens venstre kant, midte og højre kant må ikke
+være dækket af den fastgjorte navnekolonne.
+
+## Retterunde
+
+Den oprindelige breddekontrol bestod, selv om navnekolonnen skjulte
+statistikken ved 320 px og 200 % tekst. Den nye test fejlede på 116 km
+før CSS-rettelsen. På skærme op til 600 px ruller navnekolonnen nu med
+resten af tabellen. Alle fem statistikceller består efter rettelsen;
+axe finder fortsat 0 regler og 0 elementer i alle fire tilstande.
+Se `35-foer-indsigt-tekst200.png` og `35-efter-indsigt-tekst200.png`
+for samme række før og efter rettelsen.
 
 Axe er en automatiseret delrevision, ikke en certificering. Faktisk oplæsning
 med NVDA/VoiceOver, manuelle kortinteraktioner, andre browsere og produktionsdata

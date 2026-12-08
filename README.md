@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Tilgængelighed (#35): tastaturfokus, springlink, rutestatus til skærmlæsere og bedre tekstforstørrelse.
+- Tilgængelighed (#35): tastaturfokus, springlink, rutestatus til skærmlæsere og læsbare tabeller ved tekstforstørrelse.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
