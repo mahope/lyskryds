@@ -19,7 +19,7 @@ export const perHundred = (x: number) => nf1.format(x);
 
 /** De n distrikter med højest værdi; lige værdier sorteres efter navn. */
 export function topBy(rows: District[], key: "fragmentering" | "lyskryds_pr_100km", n: number): District[] {
-  return [...rows].sort((a, b) => b[key] - a[key] || a.navn.localeCompare(b.navn, "da")).slice(0, n);
+  return sortDistricts(rows, key, "descending").slice(0, n);
 }
 
 export function islandName(i: number): string {

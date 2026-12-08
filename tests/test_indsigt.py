@@ -48,6 +48,7 @@ def test_distriktskoordinater(data):
     for row in data["distrikter"]:
         lon, lat = row["lon"], row["lat"]
         assert 9 < lon < 12 and 54 < lat < 56
+        assert main.ROUTER.snap(lon, lat).dist_m < 1, row["navn"]
     rows = data["distrikter"]
     labels = main.ADDR.districts(np.array([r["lon"] for r in rows]), np.array([r["lat"] for r in rows]))
     assert labels == [r["navn"] for r in rows]

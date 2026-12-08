@@ -21,6 +21,16 @@ from api.routing import Router
 MIN_KM = 25.0  # mindre distrikter (fx rene sommerhusområder) er for små til at sammenligne
 
 
+def _district_point(router: Router, addr: AddressIndex, district: str, edge: int) -> dict:
+    coords = np.round(router.edge_coords(edge), 5)
+    labels = addr.districts(coords[:, 0], coords[:, 1])
+    # Søg fra midten af vejens geometri mod enderne.
+    for i in sorted(range(len(coords)), key=lambda i: abs(i - (len(coords) - 1) / 2)):
+        if labels[i] == district:
+            return {"lon": float(coords[i, 0]), "lat": float(coords[i, 1])}
+    return {}
+
+
 def compute(router: Router, addr: AddressIndex, stats: dict | None) -> dict:
     u, v = router.e_u, router.e_v
     mid_lon = (router.v_lon[u] + router.v_lon[v]) / 2
@@ -32,7 +42,7 @@ def compute(router: Router, addr: AddressIndex, stats: dict | None) -> dict:
     km = defaultdict(float)
     by_island: dict[str, Counter] = defaultdict(Counter)
     island_dist: dict[int, Counter] = defaultdict(Counter)
-    # Midtpunktet på distriktets længste vejkant ligger på en vej i distriktet.
+    # Søg først på distriktets længste vejkant.
     representative: dict[str, tuple[float, int]] = {}
     for i, (d, k, isl) in enumerate(zip(e_dist, e_km.tolist(), e_isl.tolist())):
         if d not in representative or k > representative[d][0]:
@@ -59,9 +69,16 @@ def compute(router: Router, addr: AddressIndex, stats: dict | None) -> dict:
         n_isl = sum(1 for i, k in isl.items() if i >= 0 and k >= 0.1)
         n_sig = sig_dist.get(d, 0)
         _, edge = representative[d]
+        point = _district_point(router, addr, d, edge)
+        if not point:
+            # Endepunkternes gennemsnit kan tilhøre distriktet, selv om geometrien ikke gør.
+            for other, label in enumerate(e_dist):
+                if label == d and other != edge:
+                    point = _district_point(router, addr, d, other)
+                    if point:
+                        break
         distrikter.append({
-            "lon": round(float(mid_lon[edge]), 5),
-            "lat": round(float(mid_lat[edge]), 5),
+            **point,
             "navn": d,
             "km": round(total, 1),
             "lyskryds": n_sig,

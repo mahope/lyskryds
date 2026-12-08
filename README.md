@@ -52,7 +52,7 @@ To ting:
   der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
   lyskryds-fri øer og en tabel over alle distrikter.
 - Indsigt (#32): sortérbare tabeller, postdistriktfilter, top 15-diagram og kortlinks
-  til et repræsentativt vejpunkt i hvert distrikt.
+  til et repræsentativt vejpunkt i hvert distrikt, hvor vejdata har koordinater i distriktet.
 - Vejvisning (#15): under resultatet kan "Vejvisning" foldes ud til en nummereret liste
   over ruten med færrest lyskryds: vejnavn, retning ved hvert skift ("Drej til højre ad
   …", "Hold til venstre ad …", "Fortsæt ad …") og afstand. Retningen beregnes ud fra
@@ -181,9 +181,11 @@ Endpoints:
   vejforbindelse, fx Ærø). Svarene caches som ruterne
 - `GET /api/indsigt`: tal til indsigt-siden: nøgletal fra `stats.json`, `distrikter` (pr.
   postdistrikt med mindst 25 km vej: `km`, `lyskryds`, `lyskryds_pr_100km`, `oer`,
-  `fragmentering`, `andel_stor_oe`) og `top_oer` (de ti største øer med de distrikter, de
-  mest ligger i). En vej hører til postdistriktet for den nærmeste adresse til kantens
-  midte, et lyskryds (klynge) til distriktet for sin første signalnode. Fragmentering er
+  `fragmentering`, `andel_stor_oe`, samt `lon` og `lat` for et repræsentativt punkt på
+  vejgeometrien i distriktet, udeladt hvis intet sådant punkt findes) og `top_oer`
+  (de ti største øer med de distrikter, de mest ligger i). En vej hører til postdistriktet
+  for den nærmeste adresse til kantens midte, et lyskryds (klynge) til distriktet for sin
+  første signalnode. Fragmentering er
   den andel af distriktets vej, der ikke ligger på distriktets største ø. Beregnes ved
   første kald (ca. 0,4 s) og caches
 - `GET /api/opland?p=lon,lat&min=10`: oplandet uden lyskryds som GeoJSON-Feature med en

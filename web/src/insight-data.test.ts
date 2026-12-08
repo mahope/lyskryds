@@ -34,10 +34,13 @@ test("filtrer postnummer og bynavn uden forskel på store og små bogstaver", ()
 
 test("sortér numerisk i begge retninger og behold input og danske navne", () => {
   const rows = [d("Åby", 0.3, 10), d("Ærø", 0.3, 2), d("Odense", 0.6, 2)];
+  const original = [...rows];
   assert.deepEqual(sortDistricts(rows, "lyskryds_pr_100km", "ascending").map(r => r.navn), ["Odense", "Ærø", "Åby"]);
+  assert.deepEqual(rows, original);
   assert.deepEqual(sortDistricts(rows, "lyskryds_pr_100km", "descending").map(r => r.navn), ["Åby", "Odense", "Ærø"]);
+  assert.deepEqual(rows, original);
   assert.deepEqual(sortDistricts(rows, "navn", "descending").map(r => r.navn), ["Åby", "Ærø", "Odense"]);
-  assert.equal(rows[0].navn, "Åby");
+  assert.deepEqual(rows, original);
 });
 
 test("kortlink bruger zoom, breddegrad og længdegrad, kun ved gyldige koordinater", () => {
