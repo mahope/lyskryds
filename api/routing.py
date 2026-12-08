@@ -12,7 +12,6 @@ from __future__ import annotations
 import heapq
 import math
 import threading
-from array import array
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,13 +40,6 @@ ASTAR_MAX_EXPANDED = 40_000
 ASTAR_MAX_EXPANDED_UDEN = 15_000
 
 
-def _arr(code: str, a: np.ndarray) -> array:
-    """numpy-array som array.array (samme bytes, ingen Python-objekt pr. element)."""
-    out = array(code)
-    out.frombytes(np.ascontiguousarray(a, dtype={"q": np.int64, "d": np.float64}[code]).tobytes())
-    return out
-
-
 @dataclass
 class Snap:
     edge: int
@@ -60,7 +52,7 @@ class Router:
         d = np.load(path)
         self.v_lon = d["v_lon"]; self.v_lat = d["v_lat"]
         self.v_signal = d["v_signal"]; self.v_cluster = d["v_cluster"]
-        self.e_u = d["e_u"].astype(np.int64); self.e_v = d["e_v"].astype(np.int64)
+        self.e_u = d["e_u"].astype(np.int32, copy=False); self.e_v = d["e_v"].astype(np.int32, copy=False)
         self.e_len = d["e_len"].astype(np.float64); self.e_time = d["e_time"].astype(np.float64)
         self.e_ow = d["e_ow"]
         self.e_island = d["e_island"] if "e_island" in d.files else None
@@ -90,7 +82,7 @@ class Router:
         # retningsbestemte buer
         fwd = self.e_ow >= 0
         bwd = self.e_ow <= 0
-        ids = np.arange(len(self.e_u))
+        ids = np.arange(len(self.e_u), dtype=np.int32)
         src = np.concatenate([self.e_u[fwd], self.e_v[bwd]])
         dst = np.concatenate([self.e_v[fwd], self.e_u[bwd]])
         eid = np.concatenate([ids[fwd], ids[bwd]])
@@ -103,29 +95,29 @@ class Router:
         first = np.ones(len(src), dtype=bool)
         first[1:] = (src[1:] != src[:-1]) | (dst[1:] != dst[:-1])
         src, dst, eid, t = src[first], dst[first], eid[first], t[first]
-        self.arc_key = src * self.nv + dst  # sorteret
+        self.arc_key = src.astype(np.int64) * self.nv + dst  # sorteret
         self.arc_eid = eid
         sig = self.v_signal[dst].astype(np.float64)
         self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
         self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
-        # buerne gemmes, så grafer uden motorvej kan bygges, første gang nogen beder om dem (#19)
-        self._arcs = (src, dst, t, sig)
         self._no_mw: dict[bool, csr_matrix] = {}
         self._no_mw_lock = threading.Lock()
-        self._a_w_no_mw: dict[bool, array] = {}
+        self._a_w_no_mw: dict[bool, memoryview] = {}
         self._mw_mask: np.ndarray | None = None
-        # samme graf til A* som kompakte array-arrays (hurtig indeksering fra Python uden en
-        # Python-float pr. bue): fælles struktur, vægte med og uden lyskrydsstraf
+        # Memoryview giver A* Python-tal direkte fra CSR uden at kopiere grafens bytes.
         assert (self.g_signal.indptr == self.g_time.indptr).all()
-        self._a_ptr = _arr("q", self.g_time.indptr)
-        self._a_idx = _arr("q", self.g_time.indices)
-        self._a_w = {True: _arr("d", self.g_signal.data), False: _arr("d", self.g_time.data)}
-        self._a_lon = _arr("d", np.radians(self.v_lon))
-        self._a_lat = _arr("d", np.radians(self.v_lat))
+        self._a_ptr = memoryview(self.g_time.indptr)
+        self._a_idx = memoryview(self.g_time.indices)
+        self._a_w = {True: memoryview(self.g_signal.data), False: memoryview(self.g_time.data)}
+        self._a_lon = memoryview(np.radians(self.v_lon))
+        self._a_lat = memoryview(np.radians(self.v_lat))
         # cos ved den nordligste bredde: øst-vest-afstande undervurderes da overalt
         self._h_cos = float(np.cos(np.radians(self.v_lat.max()))) if self.nv else 1.0
         # sekunder pr. radian i heuristikken; 1 % margin til afrunding i kantlængderne
         self._h_k = 0.99 * EARTH_R / VMAX_MS
+
+        del src, dst, eid, t, sig, order, first, ids, keep, fwd, bwd
+        d.close()
 
         # KD-træ til snapping over alle geometripunkter plus fortættede punkter, så der
         # højst er SNAP_SPACING_M mellem to indekspunkter langs enhver kant
@@ -369,14 +361,14 @@ class Router:
         with self._no_mw_lock:
             g = self._no_mw.get(avoid)
             if g is None:
-                src, dst, t, sig = self._arcs
+                base = self.g_signal if avoid else self.g_time
                 keep = ~self.motorway_mask()[self.arc_eid]
-                w = (t + BIG * sig) if avoid else t
-                g = csr_matrix((w[keep], (src[keep], dst[keep])), shape=(self.nv, self.nv))
+                src = np.repeat(np.arange(self.nv, dtype=np.int32), np.diff(base.indptr))
+                g = csr_matrix((base.data[keep], (src[keep], base.indices[keep])), shape=base.shape)
                 self._no_mw[avoid] = g
             return g
 
-    def _astar_weights(self, avoid: bool, no_motorway: bool) -> array:
+    def _astar_weights(self, avoid: bool, no_motorway: bool) -> memoryview:
         """Buernes vægte til A* (samme rækkefølge som CSR-grafen, der er sorteret efter
         (fra, til) uden dubletter, ligesom arc_eid); uden motorvej er motorvejsbuerne uendelige."""
         if not no_motorway:
@@ -386,7 +378,7 @@ class Router:
             if w is None:
                 data = np.array(self._a_w[avoid], dtype=np.float64)
                 data[self.motorway_mask()[self.arc_eid]] = math.inf
-                w = self._a_w_no_mw[avoid] = _arr("d", data)
+                w = self._a_w_no_mw[avoid] = memoryview(data)
             return w
 
     def _astar(self, avoid: bool, starts: list, ends: list,
