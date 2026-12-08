@@ -74,7 +74,6 @@ def load_data() -> None:
         address_job = pool.submit(AddressIndex, address_path) if address_path.exists() else None
         if (DATA_DIR / "graph.npz").exists():
             ROUTER = Router(DATA_DIR / "graph.npz")
-            ROUTER.warmup()
         TILES = IslandTiles(ROUTER) if ROUTER is not None else None
         _tile_cached.cache_clear()
         if TILES is not None and WARM_TILES:
@@ -95,6 +94,9 @@ def load_data() -> None:
     _oe_cached.cache_clear()
     _indsigt_cached.cache_clear()
     _opland_cached.cache_clear()
+    # Varm routeren op efter de øvrige indlæsninger, lige før health melder klar.
+    if ROUTER is not None:
+        ROUTER.warmup()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
     threading.Thread(target=_brotli_data, args=(files,), daemon=True, name="brotli-data").start()
