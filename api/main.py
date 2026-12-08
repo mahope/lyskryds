@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.compress import BR_STATIC, Encoded, respond
@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data" / "fyn"))
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", ROOT / "web" / "dist"))
 
-log = logging.getLogger("lyskryds")
+# Under uvicorn har kun "uvicorn.error" en handler; et barn af den kommer med i loggen
+log = logging.getLogger("uvicorn.error").getChild("lyskryds")
 
 STATS: dict | None = None
 ROUTER: Router | None = None
@@ -330,8 +331,27 @@ def data_file(request: Request, name: str):
     return FileResponse(path, media_type="application/geo+json", headers=headers)  # under opstart
 
 
+class Frontend(StaticFiles):
+    """Vite-bygget: filer i assets/ har hash i navnet og må caches for altid. HTML-siderne
+    peger på de hashede filer og skal altid genvalideres; ellers kan en browser efter et
+    deploy holde fast i en gammel side, hvis assets ikke findes længere (Cloudflare sætter
+    4 timers browser-cache på svar uden Cache-Control)."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        if resp.status_code in (200, 304):
+            immutable = path.startswith("assets/")
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if immutable else "no-cache"
+        return resp
+
+
+@app.get("/indsigt", include_in_schema=False)
+def indsigt_side():
+    return RedirectResponse("/indsigt.html", status_code=308)
+
+
 if STATIC_DIR.exists():
-    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+    app.mount("/", Frontend(directory=STATIC_DIR, html=True), name="static")
 else:
     @app.get("/")
     def no_frontend():

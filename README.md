@@ -175,6 +175,12 @@ opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øe
 fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.
 kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
 
+Browser-cache for frontenden: filerne i `assets/` har hash i navnet og sendes med
+`Cache-Control: public, max-age=31536000, immutable`. HTML-siderne sendes med `no-cache`,
+så en browser altid får de nye asset-navne efter et deploy (uden header sætter Cloudflare
+4 timers browser-cache, og en gammel side peger så på assets, der ikke findes længere).
+`/indsigt` sender videre til `/indsigt.html`.
+
 Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
 `node --test`). Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
