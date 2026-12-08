@@ -4,6 +4,7 @@ maplibregl.setWorkerUrl(workerUrl);
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@fontsource-variable/overpass";
 import "./style.css";
+import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, totals } from "./util";
 
@@ -91,11 +92,13 @@ map.on("load", async () => {
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: "260px" });
   popup.on("close", () => map.setFilter("island-sel", ["==", ["get", "id"], -999]));
   map.getContainer().addEventListener("lyskryds:picking", () => popup.remove());
-  const showPopup = (lngLat: maplibregl.LngLat, title: string, text: string) => {
+  const opland = setupOpland(map, { setSheet });
+  const showPopup = (lngLat: maplibregl.LngLat, title: string, text: string, extra?: HTMLElement) => {
     const el = document.createElement("div");
     const t = document.createElement("strong");
     t.textContent = title;
     el.append(t, text);
+    if (extra) el.append(extra);
     popup.setLngLat(lngLat).setDOMContent(el).addTo(map);
   };
 
@@ -121,8 +124,20 @@ map.on("load", async () => {
       e.lngLat,
       p.id === 0 ? "Den store ø" : `Ø nr. ${nf.format(p.id + 1)} af ${nf.format(totals.islands)}`,
       `${fmtKm(p.km)} vej, du kan køre rundt på uden lyskryds. Det er ${shareTxt} af Fyns veje.`,
+      oplandButton(e.lngLat, p.km),
     );
   });
+  function oplandButton(lngLat: maplibregl.LngLat, km: number): HTMLElement {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "popup-action";
+    b.textContent = "Hvor langt når jeg herfra?";
+    b.addEventListener("click", () => {
+      popup.remove();
+      opland.show(lngLat, km);
+    });
+    return b;
+  }
   for (const layer of ["islands", "signals"]) {
     map.on("mouseenter", layer, () => { if (!picking()) map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", layer, () => { if (!picking()) map.getCanvas().style.cursor = ""; });
@@ -131,7 +146,8 @@ map.on("load", async () => {
   const islandsToggle = document.getElementById("show-islands") as HTMLInputElement;
   islandsToggle.addEventListener("change", () => {
     const v = islandsToggle.checked ? "visible" : "none";
-    for (const l of ["islands", "island-sel", "signals"]) map.setLayoutProperty(l, "visibility", v);
+    if (!islandsToggle.checked) opland.hide();
+    for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
   setupRoute(map, { setSheet });

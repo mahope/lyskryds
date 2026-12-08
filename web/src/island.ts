@@ -13,6 +13,18 @@ export type IslandInfo = {
 
 const way = (w: Way) => `${plural(w.lyskryds, "lyskryds", "lyskryds")}, ${fmtTime(w.tid_s)}, ${fmtDist(w.distance_m)}`;
 
+/** Største ø, der kan vises helt i oplandet (svarer til OPLAND_HELE_OE_MAX_KM i api/main.py). */
+export const OPLAND_HELE_OE_MAX_KM = 2000;
+
+export type OplandProps = { minutter: number | null; km: number; kanter: number; oe: number | null };
+
+/** Opsummering af oplandet (#18): hvor meget vej man når uden at køre gennem et lyskryds. */
+export function oplandText(p: OplandProps): string {
+  if (p.km <= 0) return "Herfra kan du ikke køre nogen vegne uden at passere et lyskryds.";
+  if (p.minutter === null) return `Uden tidsloft: ${fmtKm(p.km)} vej, du kan nå herfra uden lyskryds.`;
+  return `${fmtKm(p.km)} vej inden for ${p.minutter}\u00a0min uden lyskryds.`;
+}
+
 export function islandText(d: IslandInfo): string {
   if (d.oe === null) return "";
   if (d.oe === -1) return "Ligger på en kort stump mellem to lyskryds.";

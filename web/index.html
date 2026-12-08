@@ -10,6 +10,17 @@
   </head>
   <body>
     <div id="map" role="region" aria-label="Kort over Fyn med lyskryds-fri øer og ruten"></div>
+    <div id="opland-bar" class="opland-bar" role="group" aria-label="Opland uden lyskryds" hidden>
+      <span id="opland-text" class="opland-text" role="status"></span>
+      <div class="opland-choices">
+        <button type="button" data-min="5" aria-pressed="false">5 min</button>
+        <button type="button" data-min="10" aria-pressed="false">10 min</button>
+        <button type="button" data-min="20" aria-pressed="false">20 min</button>
+        <button type="button" data-min="30" aria-pressed="false">30 min</button>
+        <button type="button" data-min="" aria-pressed="false">Hele øen</button>
+        <button type="button" id="opland-close" class="opland-close" aria-label="Luk oplandet">Luk</button>
+      </div>
+    </div>
     <div id="pick-hint" class="pick-hint">
       <span id="pick-hint-text" role="status"></span>
       <button type="button" id="pick-cancel" class="pick-cancel" hidden>Annullér</button>
