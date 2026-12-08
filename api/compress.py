@@ -66,8 +66,8 @@ class Encoded:
 
 
 def accepted(header: str | None) -> set[str]:
-    """Kodninger klienten accepterer (q=0 tæller som afvist)."""
-    out = set()
+    """Kodninger klienten accepterer. q=0 afviser, også når `*` ellers ville tillade den."""
+    qs: dict[str, float] = {}
     for part in (header or "").split(","):
         name, _, params = part.strip().partition(";")
         name = name.strip().lower()
@@ -81,17 +81,19 @@ def accepted(header: str | None) -> set[str]:
                     q = float(v)
                 except ValueError:
                     q = 0.0
-        if q > 0:
-            out.add(name)
+        qs[name] = q
+    out = {n for n, q in qs.items() if q > 0 and n != "*"}
+    if qs.get("*", 0) > 0:
+        out |= {n for n in ("br", "gzip") if n not in qs}
     return out
 
 
 def choose(request: Request, enc: Encoded, lazy_br: bool = True) -> str:
     acc = accepted(request.headers.get("accept-encoding"))
     # lazy_br=False: brug kun brotli, når den allerede er beregnet (statiske data komprimeres i baggrunden)
-    if ("br" in acc or "*" in acc) and (lazy_br or enc.has("br")):
+    if "br" in acc and (lazy_br or enc.has("br")):
         return "br"
-    if "gzip" in acc or "*" in acc:
+    if "gzip" in acc:
         return "gzip"
     return "identity"
 

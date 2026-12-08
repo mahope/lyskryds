@@ -24,8 +24,22 @@ def client():
 
 def test_accepted_respekterer_q0():
     assert accepted("gzip, deflate, br;q=0") == {"gzip", "deflate"}
-    assert accepted("br;q=0.5, *;q=0.1") == {"br", "*"}
+    assert accepted("br;q=0.5, *;q=0.1") == {"br", "gzip"}
+    assert accepted("br;q=0, *") == {"gzip"}
     assert accepted(None) == set()
+
+
+def test_statiske_data_faar_gzip_indtil_brotli_er_klar():
+    from api.compress import choose
+
+    class Req:
+        headers = {"accept-encoding": "br, gzip"}
+
+    enc = Encoded(b"x" * 5000, "text/plain")
+    assert choose(Req(), enc, lazy_br=False) == "gzip"
+    enc.variant("br")
+    assert choose(Req(), enc, lazy_br=False) == "br"
+    assert choose(Req(), Encoded(b"y", "text/plain")) == "br"  # dynamiske svar komprimeres straks
 
 
 def test_encoded_komprimerer_en_gang():
