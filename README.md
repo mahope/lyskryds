@@ -21,6 +21,16 @@ To ting:
   for at se dens størrelse.
 - M3: A→B-ruten. Du vælger to adresser via autocomplete, og ruten med færrest
   lyskryds vises sammen med den hurtigste almindelige rute til sammenligning.
+- Design-runde: eget kartografisk udtryk (Overpass, en fri font tegnet efter
+  vejskilte-skrift). Ruten uden lyskryds tegnes kraftigt grønt med kant, den
+  hurtigste grå og stiplet, og øerne dæmpes mens en rute vises. Resultatet viser
+  "0 lyskryds" eller "mindst N lyskryds" på en skilteplade plus tid, distance og
+  lyskryds pr. rute; hver rute kan skjules. Den største ø er dæmpet blågrå, de
+  mindre øer har en farveblind-venlig palet uden rød og grøn (forbeholdt lyskryds
+  og ruten). Adressefelterne er en tilgængelig combobox (piletaster, Enter, Esc,
+  søger-, ingen-træffer- og fejltilstand), og Fra/Til kan byttes. Ruten gemmes i
+  URL'en (`?fra=lon,lat&til=lon,lat&ft=…&tt=…`), så den kan deles. På mobil er
+  panelet et bundark, der kan klappes sammen.
 
 ### Rute-eksempler, Fyn
 
@@ -83,7 +93,9 @@ Endpoints:
 - `GET /api/health`, `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
-  `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` og `geometri` (GeoJSON)
+  `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
+  `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)
+  og `geometri` (GeoJSON)
 - `GET /data/islands.geojson`, `GET /data/signals.geojson`
 - `GET /api/docs`: OpenAPI-dokumentation
 

@@ -1,211 +1,476 @@
 import * as maplibregl from "maplibre-gl";
+import { esc, fmtDist, fmtKm, fmtTime, islandKm, mapPadding, nf, plural, reducedMotion } from "./util";
 
 type Addr = { tekst: string; lon: number; lat: number };
+type Key = "fra" | "til";
 type Route = {
   tid_s: number;
   distance_m: number;
   lyskryds: number;
+  lyskryds_kryds?: [number, number][];
   lyskryds_punkter: [number, number][];
+  oe?: [number, number] | null;
   geometri: GeoJSON.LineString;
 };
 type RouteResponse = { uden_lyskryds: Route; normal: Route };
 
-const chosen: Record<"fra" | "til", Addr | null> = { fra: null, til: null };
-const COLOR_FREE = "#16181d";
-const COLOR_NORMAL = "#e5484d";
+const GO = "#0a7a45";
+const GO_DARK = "#05371f";
+const FAST = "#4b5563";
+const SIGNAL = "#d42a2f";
 
-function fmtTime(s: number): string {
-  const m = Math.round(s / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} t ${m % 60} min`;
-}
-function fmtKm(m: number): string {
-  return `${(m / 1000).toLocaleString("da-DK", { maximumFractionDigits: 1 })} km`;
-}
+// ---------------------------------------------------------------- autocomplete
 
-function setupAutocomplete(input: HTMLInputElement, key: "fra" | "til", onPick: () => void) {
-  const list = input.nextElementSibling as HTMLUListElement;
-  let items: Addr[] = [];
-  let active = -1;
-  let timer: number | undefined;
-  let seq = 0;
+class AddressField {
+  readonly input: HTMLInputElement;
+  private dropdown: HTMLElement;
+  private list: HTMLUListElement;
+  private status: HTMLElement;
+  private msg: HTMLElement;
+  private items: Addr[] = [];
+  private active = -1;
+  private timer?: number;
+  private spinTimer?: number;
+  private ctrl?: AbortController;
+  chosen: Addr | null = null;
+  onPick: () => void = () => {};
 
-  const render = () => {
-    list.replaceChildren(
-      ...items.map((a, i) => {
+  constructor(readonly key: Key) {
+    this.input = document.getElementById(key) as HTMLInputElement;
+    const combo = this.input.parentElement!;
+    this.dropdown = combo.querySelector(".dropdown")!;
+    this.list = combo.querySelector("ul")!;
+    this.status = combo.querySelector(".dropdown-status")!;
+    this.msg = document.getElementById(`${key}-msg`)!;
+
+    this.input.addEventListener("input", () => this.onInput());
+    this.input.addEventListener("keydown", (e) => this.onKey(e));
+    this.input.addEventListener("focus", () => {
+      if (!this.chosen && this.items.length) this.open();
+    });
+    this.input.addEventListener("blur", () => window.setTimeout(() => this.close(), 120));
+  }
+
+  set(a: Addr | null) {
+    this.chosen = a;
+    this.input.value = a?.tekst ?? "";
+    this.input.parentElement!.parentElement!.classList.toggle("is-set", !!a);
+    this.setError("");
+    this.items = [];
+    this.close();
+  }
+
+  setError(text: string) {
+    this.msg.textContent = text;
+    if (text) this.input.setAttribute("aria-invalid", "true");
+    else this.input.removeAttribute("aria-invalid");
+  }
+
+  /** Brug valgt adresse, ellers det bedste forslag til det indtastede. */
+  async resolve(): Promise<Addr | null> {
+    if (this.chosen) return this.chosen;
+    const q = this.input.value.trim();
+    if (q.length < 2) {
+      this.setError(q ? "Skriv lidt mere af adressen." : `Skriv en adresse i ${this.key === "fra" ? "Fra" : "Til"}.`);
+      return null;
+    }
+    try {
+      const res = await this.search(q, 1);
+      if (res[0]) {
+        this.set(res[0]);
+        return res[0];
+      }
+      this.setError(`Vi kan ikke finde "${q}" på Fyn. Prøv med vejnavn, husnummer og postnummer.`);
+    } catch {
+      this.setError("Adressesøgningen svarer ikke. Prøv igen om lidt.");
+    }
+    return null;
+  }
+
+  private async search(q: string, limit = 8, signal?: AbortSignal): Promise<Addr[]> {
+    const r = await fetch(`/api/adresser?q=${encodeURIComponent(q)}&limit=${limit}`, { signal });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }
+
+  private onInput() {
+    this.chosen = null;
+    this.input.parentElement!.parentElement!.classList.remove("is-set");
+    this.setError("");
+    window.clearTimeout(this.timer);
+    window.clearTimeout(this.spinTimer);
+    this.ctrl?.abort();
+    const q = this.input.value.trim();
+    if (q.length < 2) {
+      this.items = [];
+      this.close();
+      return;
+    }
+    this.timer = window.setTimeout(() => void this.fetchItems(q), 140);
+  }
+
+  private async fetchItems(q: string) {
+    const ctrl = (this.ctrl = new AbortController());
+    // Vis "Søger…" først, når svaret tøver, så listen ikke blinker.
+    this.spinTimer = window.setTimeout(() => {
+      this.items = [];
+      this.render(`<span class="spinner"></span>Søger efter adresser…`);
+    }, 220);
+    try {
+      const res = await this.search(q, 8, ctrl.signal);
+      window.clearTimeout(this.spinTimer);
+      this.items = res;
+      this.active = res.length ? 0 : -1;
+      this.render(res.length ? "" : `Ingen adresser på Fyn matcher "${esc(q)}". Tjek stavningen, eller skriv postnummeret med.`, q);
+    } catch (e) {
+      window.clearTimeout(this.spinTimer);
+      if ((e as Error).name === "AbortError") return;
+      this.items = [];
+      this.render("Adressesøgningen svarer ikke. Prøv igen om lidt.");
+    }
+  }
+
+  private render(status = "", q = "") {
+    const words = q.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 1);
+    this.list.replaceChildren(
+      ...this.items.map((a, i) => {
         const li = document.createElement("li");
-        li.role = "option";
-        li.textContent = a.tekst;
-        li.setAttribute("aria-selected", String(i === active));
+        li.id = `${this.key}-opt-${i}`;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(i === this.active));
+        const cut = a.tekst.indexOf(", ");
+        const main = cut > 0 ? a.tekst.slice(0, cut) : a.tekst;
+        const sub = cut > 0 ? a.tekst.slice(cut + 2) : "";
+        li.innerHTML = `<span class="s-main">${highlight(main, words)}</span>${sub ? `<span class="s-sub">${esc(sub)}</span>` : ""}`;
         li.addEventListener("mousedown", (e) => {
           e.preventDefault();
-          pick(i);
+          this.pick(i);
         });
         return li;
       }),
     );
-    list.hidden = items.length === 0;
-  };
-  const pick = (i: number) => {
-    const a = items[i];
-    if (!a) return;
-    chosen[key] = a;
-    input.value = a.tekst;
-    items = [];
-    render();
-    onPick();
-  };
+    this.status.innerHTML = status;
+    if (this.items.length || status) this.open();
+    else this.close();
+    this.syncActive();
+  }
 
-  input.addEventListener("input", () => {
-    chosen[key] = null;
-    window.clearTimeout(timer);
-    const q = input.value.trim();
-    if (q.length < 2) {
-      items = [];
-      render();
-      return;
-    }
-    timer = window.setTimeout(async () => {
-      const my = ++seq;
-      const r = await fetch(`/api/adresser?q=${encodeURIComponent(q)}`);
-      if (!r.ok || my !== seq) return;
-      items = await r.json();
-      active = items.length ? 0 : -1;
-      render();
-    }, 150);
-  });
-  input.addEventListener("keydown", (e) => {
-    if (list.hidden) return;
+  private syncActive() {
+    const opts = this.list.querySelectorAll("li");
+    opts.forEach((li, i) => li.setAttribute("aria-selected", String(i === this.active)));
+    if (this.active >= 0 && opts[this.active]) {
+      this.input.setAttribute("aria-activedescendant", opts[this.active].id);
+      opts[this.active].scrollIntoView({ block: "nearest" });
+    } else this.input.removeAttribute("aria-activedescendant");
+  }
+
+  private open() {
+    this.dropdown.hidden = false;
+    this.input.setAttribute("aria-expanded", "true");
+  }
+
+  private close() {
+    this.dropdown.hidden = true;
+    this.input.setAttribute("aria-expanded", "false");
+    this.input.removeAttribute("aria-activedescendant");
+  }
+
+  private pick(i: number) {
+    const a = this.items[i];
+    if (!a) return;
+    this.set(a);
+    this.onPick();
+  }
+
+  private onKey(e: KeyboardEvent) {
+    const isOpen = !this.dropdown.hidden && this.items.length > 0;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!this.items.length) return;
       e.preventDefault();
-      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      render();
-    } else if (e.key === "Enter" && active >= 0) {
+      if (!isOpen) this.open();
+      const n = this.items.length;
+      this.active = (this.active + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+      this.syncActive();
+    } else if (e.key === "Enter" && isOpen && this.active >= 0) {
       e.preventDefault();
-      pick(active);
+      this.pick(this.active);
     } else if (e.key === "Escape") {
-      items = [];
-      render();
+      if (!this.dropdown.hidden) {
+        e.preventDefault();
+        this.close();
+      }
     }
-  });
-  input.addEventListener("blur", () => window.setTimeout(() => ((items = []), render()), 100));
+  }
+}
+
+function highlight(text: string, words: string[]): string {
+  if (!words.length) return esc(text);
+  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+  return text
+    .split(re)
+    .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)))
+    .join("");
+}
+
+// ---------------------------------------------------------------- kort og resultat
+
+function markerEl(key: Key): HTMLElement {
+  const el = document.createElement("div");
+  el.className = `marker marker-${key}`;
+  const tag = document.createElement("span");
+  tag.textContent = key === "fra" ? "Fra" : "Til";
+  el.append(tag);
+  return el;
 }
 
 export function setupRoute(map: maplibregl.Map): void {
   const form = document.getElementById("route-form") as HTMLFormElement;
-  const fra = document.getElementById("fra") as HTMLInputElement;
-  const til = document.getElementById("til") as HTMLInputElement;
   const go = document.getElementById("go") as HTMLButtonElement;
   const result = document.getElementById("result")!;
+  const fields = { fra: new AddressField("fra"), til: new AddressField("til") };
 
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
   map.addSource("route", { type: "geojson", data: empty });
   map.addSource("route-signals", { type: "geojson", data: empty });
-  map.addLayer({
-    id: "route-normal", type: "line", source: "route", filter: ["==", ["get", "k"], "normal"],
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": COLOR_NORMAL, "line-width": 4, "line-opacity": 0.75, "line-dasharray": [1.5, 1.5] },
-  });
-  map.addLayer({
-    id: "route-casing", type: "line", source: "route", filter: ["==", ["get", "k"], "uden"],
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": "#fff", "line-width": 9 },
-  });
-  map.addLayer({
-    id: "route-free", type: "line", source: "route", filter: ["==", ["get", "k"], "uden"],
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": COLOR_FREE, "line-width": 5 },
-  });
-  map.addLayer({
-    id: "route-signals", type: "circle", source: "route-signals",
-    paint: { "circle-color": "#e5484d", "circle-radius": 7, "circle-stroke-color": "#16181d", "circle-stroke-width": 2 },
-  });
-  const markers = [new maplibregl.Marker({ color: "#16181d" }), new maplibregl.Marker({ color: "#2b59c3" })];
+  const round = { "line-cap": "round", "line-join": "round" } as const;
+  const kIs = (k: string) => ["==", ["get", "k"], k] as any;
+  // Hurtigste rute nederst: grå og stiplet
+  map.addLayer({ id: "route-fast-casing", type: "line", source: "route", filter: kIs("normal"), layout: round,
+    paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 6, 14, 10] } });
+  map.addLayer({ id: "route-fast", type: "line", source: "route", filter: kIs("normal"), layout: round,
+    paint: { "line-color": FAST, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3, 14, 5], "line-dasharray": [1.4, 1.6] } });
+  // Lyskryds på den hurtigste rute: røde ringe, under den grønne rute
+  map.addLayer({ id: "route-signals-fast", type: "circle", source: "route-signals", filter: kIs("normal"),
+    paint: {
+      "circle-color": "#ffffff",
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5.5, 14, 8],
+      "circle-stroke-color": SIGNAL,
+      "circle-stroke-width": 3,
+    } });
+  // Ruten uden lyskryds øverst: kraftig grøn med mørk kant og hvid luft
+  map.addLayer({ id: "route-free-casing", type: "line", source: "route", filter: kIs("uden"), layout: round,
+    paint: { "line-color": GO_DARK, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 9, 14, 15] } });
+  map.addLayer({ id: "route-free-halo", type: "line", source: "route", filter: kIs("uden"), layout: round,
+    paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 7, 14, 12] } });
+  map.addLayer({ id: "route-free", type: "line", source: "route", filter: kIs("uden"), layout: round,
+    paint: { "line-color": GO, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 5, 14, 8.5] } });
+  // Lyskryds på den grønne rute (kun når de ikke kan undgås): fyldte røde prikker øverst
+  map.addLayer({ id: "route-signals", type: "circle", source: "route-signals", filter: kIs("uden"),
+    paint: {
+      "circle-color": SIGNAL,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5, 14, 8],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 2.5,
+    } });
 
+  const markers: Record<Key, maplibregl.Marker> = {
+    fra: new maplibregl.Marker({ element: markerEl("fra") }),
+    til: new maplibregl.Marker({ element: markerEl("til") }),
+  };
+  const layersFor = { uden: ["route-free-casing", "route-free-halo", "route-free"], normal: ["route-fast-casing", "route-fast"] };
+  let last: { d: RouteResponse; a: Addr; b: Addr } | null = null;
+  const visible = { uden: true, normal: true };
+
+  const setVisible = (k: "uden" | "normal", on: boolean) => {
+    visible[k] = on;
+    for (const l of layersFor[k]) map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+    if (last) drawSignals(last.d);
+  };
+
+  const drawSignals = (d: RouteResponse) => {
+    const pts: GeoJSON.Feature[] = [];
+    const add = (r: Route, k: string) =>
+      (r.lyskryds_kryds ?? r.lyskryds_punkter).forEach((c) =>
+        pts.push({ type: "Feature", properties: { k }, geometry: { type: "Point", coordinates: c } }));
+    if (visible.normal && !sameRoute(d)) add(d.normal, "normal");
+    if (visible.uden) add(d.uden_lyskryds, "uden");
+    (map.getSource("route-signals") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: pts });
+  };
+
+  const sameRoute = (d: RouteResponse) => d.normal.lyskryds <= d.uden_lyskryds.lyskryds;
+
+  const dimIslands = (oe: number[] | null) => {
+    if (!map.getLayer("islands")) return;
+    map.setPaintProperty("islands", "line-opacity",
+      oe ? ["case", ["in", ["get", "id"], ["literal", oe]], 0.4, 0.14] : 0.9);
+    map.setPaintProperty("signals", "circle-opacity", oe ? 0.35 : 1);
+    map.setPaintProperty("signals", "circle-stroke-opacity", oe ? 0.35 : 1);
+    map.setFilter("island-sel", ["==", ["get", "id"], -999]);
+  };
+
+  const clear = () => {
+    last = null;
+    (map.getSource("route") as maplibregl.GeoJSONSource).setData(empty);
+    (map.getSource("route-signals") as maplibregl.GeoJSONSource).setData(empty);
+    markers.fra.remove();
+    markers.til.remove();
+    dimIslands(null);
+    document.body.classList.remove("has-route");
+    result.replaceChildren();
+    const url = new URL(location.href);
+    url.search = "";
+    history.replaceState(null, "", url);
+  };
+
+  let busy = false;
   const calc = async () => {
-    const a = chosen.fra, b = chosen.til;
+    if (busy) return;
+    const [a, b] = await Promise.all([fields.fra.resolve(), fields.til.resolve()]);
     if (!a || !b) {
-      result.innerHTML = `<p class="error">Vælg begge adresser fra listen.</p>`;
+      (!a ? fields.fra : fields.til).input.focus();
       return;
     }
-    go.disabled = true;
-    go.textContent = "Beregner…";
-    result.replaceChildren();
+    if (a.lon === b.lon && a.lat === b.lat) {
+      fields.til.setError("Fra og Til er den samme adresse.");
+      fields.til.input.focus();
+      return;
+    }
+    busy = true;
+    go.setAttribute("aria-busy", "true");
+    const slow = window.setTimeout(() => {
+      result.innerHTML = `<p class="loading-row"><span class="spinner"></span>Beregner ruten uden lyskryds og den hurtigste rute…</p>`;
+    }, 200);
     try {
       const r = await fetch(`/api/rute?fra=${a.lon},${a.lat}&til=${b.lon},${b.lat}`);
       if (!r.ok) {
-        const err = await r.json().catch(() => ({ detail: "Ukendt fejl" }));
-        throw new Error(typeof err.detail === "string" ? err.detail : "Ruten kunne ikke beregnes");
+        const err = await r.json().catch(() => ({}));
+        throw new Error(typeof err.detail === "string" ? err.detail : "Serveren kunne ikke beregne ruten.");
       }
       const d: RouteResponse = await r.json();
+      window.clearTimeout(slow);
       show(d, a, b);
     } catch (e) {
-      const p = document.createElement("p");
-      p.className = "error";
-      p.textContent = (e as Error).message;
-      result.replaceChildren(p);
+      window.clearTimeout(slow);
+      const msg = (e as Error).message;
+      result.innerHTML = `<p class="alert" role="alert"><strong>Ingen rute fundet</strong>${esc(
+        msg === "Failed to fetch" ? "Der er ingen forbindelse til serveren. Prøv igen om lidt." : msg,
+      )}</p>`;
     } finally {
-      go.disabled = false;
-      go.textContent = "Find rute";
+      busy = false;
+      go.removeAttribute("aria-busy");
     }
   };
 
   const show = (d: RouteResponse, a: Addr, b: Addr) => {
+    last = { d, a, b };
     const u = d.uden_lyskryds, n = d.normal;
-    (map.getSource("route") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: [
-        { type: "Feature", properties: { k: "normal" }, geometry: n.geometri },
-        { type: "Feature", properties: { k: "uden" }, geometry: u.geometri },
-      ],
-    });
-    (map.getSource("route-signals") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: u.lyskryds_punkter.map((c) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: c } })),
-    });
-    markers[0].setLngLat([a.lon, a.lat]).addTo(map);
-    markers[1].setLngLat([b.lon, b.lat]).addTo(map);
-    const bounds = new maplibregl.LngLatBounds();
-    for (const c of [...u.geometri.coordinates, ...n.geometri.coordinates]) bounds.extend(c as [number, number]);
-    map.fitBounds(bounds, { padding: 60, maxZoom: 15 });
+    const same = sameRoute(d);
+    const features: GeoJSON.Feature[] = [];
+    if (!same) features.push({ type: "Feature", properties: { k: "normal" }, geometry: n.geometri });
+    features.push({ type: "Feature", properties: { k: "uden" }, geometry: u.geometri });
+    (map.getSource("route") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features });
+    visible.uden = visible.normal = true;
+    for (const k of ["uden", "normal"] as const) setVisible(k, true);
+    markers.fra.setLngLat([a.lon, a.lat]).addTo(map);
+    markers.til.setLngLat([b.lon, b.lat]).addTo(map);
+    dimIslands(u.oe ? [...new Set(u.oe)] : []);
+    document.body.classList.add("has-route");
 
-    const verdict = document.createElement("p");
-    if (u.lyskryds === 0) {
-      verdict.className = "verdict zero";
-      verdict.textContent = "Det kan lade sig gøre: 0 lyskryds!";
-    } else {
-      verdict.className = "verdict some";
-      verdict.textContent = `Umuligt uden mindst ${u.lyskryds} lyskryds.`;
-    }
-    const extra = u.tid_s - n.tid_s;
-    const dl = document.createElement("dl");
-    dl.className = "compare";
-    const row = (label: string, color: string, r: Route) => {
-      const dt = document.createElement("dt");
-      const sw = document.createElement("span");
-      sw.className = "swatch";
-      sw.style.background = color;
-      dt.append(sw, label);
-      const dd = document.createElement("dd");
-      dd.textContent = `${fmtTime(r.tid_s)}, ${fmtKm(r.distance_m)}, ${r.lyskryds} lyskryds`;
-      dl.append(dt, dd);
-    };
-    row(u.lyskryds === 0 ? "Uden lyskryds" : "Færrest lyskryds", COLOR_FREE, u);
-    row("Hurtigste rute", COLOR_NORMAL, n);
-    const note = document.createElement("p");
-    note.className = "lead";
-    note.style.marginTop = "8px";
-    note.textContent =
-      n.lyskryds <= u.lyskryds
-        ? "Den hurtigste rute er allerede den med færrest lyskryds."
-        : `Du slipper for ${n.lyskryds - u.lyskryds} lyskryds${extra > 30 ? ` for ${fmtTime(extra)} ekstra køretid` : " uden at det koster tid"}.`;
-    result.replaceChildren(verdict, dl, note);
-    result.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const bounds = new maplibregl.LngLatBounds();
+    for (const c of [...u.geometri.coordinates, ...(same ? [] : n.geometri.coordinates)]) bounds.extend(c as [number, number]);
+    bounds.extend([a.lon, a.lat]).extend([b.lon, b.lat]);
+    const fit = () => map.fitBounds(bounds, { padding: mapPadding(56), maxZoom: 15.5, duration: reducedMotion() ? 0 : 900 });
+
+    const url = new URL(location.href);
+    url.searchParams.set("fra", `${a.lon},${a.lat}`);
+    url.searchParams.set("til", `${b.lon},${b.lat}`);
+    url.searchParams.set("ft", a.tekst);
+    url.searchParams.set("tt", b.tekst);
+    history.replaceState(null, "", url);
+
+    result.innerHTML = verdictHtml(u) + routesHtml(u, n, same) + noteHtml(u, n, same) +
+      `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
+      `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button></div>`;
+    result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
 
-  setupAutocomplete(fra, "fra", () => til.focus());
-  setupAutocomplete(til, "til", () => void calc());
+  result.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest("button");
+    if (!btn) return;
+    const k = btn.dataset.k as "uden" | "normal" | undefined;
+    if (k) {
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(on));
+      btn.querySelector(".r-vis")!.textContent = on ? "Vises" : "Skjult";
+      setVisible(k, on);
+    } else if (btn.dataset.act === "new") {
+      clear();
+      fields.fra.set(null);
+      fields.til.set(null);
+      fields.fra.input.focus();
+    } else if (btn.dataset.act === "share") {
+      navigator.clipboard?.writeText(location.href).then(
+        () => (btn.textContent = "Link kopieret"),
+        () => (btn.textContent = "Kunne ikke kopiere"),
+      );
+    }
+  });
+
+  fields.fra.onPick = () => (fields.til.chosen ? void calc() : fields.til.input.focus());
+  fields.til.onPick = () => (fields.fra.chosen ? void calc() : fields.fra.input.focus());
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     void calc();
   });
+  document.getElementById("swap")!.addEventListener("click", () => {
+    const f = fields.fra.chosen, fv = fields.fra.input.value;
+    const t = fields.til.chosen, tv = fields.til.input.value;
+    fields.fra.set(t);
+    if (!t) fields.fra.input.value = tv;
+    fields.til.set(f);
+    if (!f) fields.til.input.value = fv;
+    if (last && f && t) void calc();
+  });
+
+  // Delt link: ?fra=lon,lat&til=lon,lat&ft=tekst&tt=tekst
+  const p = new URLSearchParams(location.search);
+  const parse = (v: string | null, t: string | null): Addr | null => {
+    const [lon, lat] = (v ?? "").split(",").map(Number);
+    return Number.isFinite(lon) && Number.isFinite(lat) && v ? { lon, lat, tekst: t || `${lat.toFixed(5)}, ${lon.toFixed(5)}` } : null;
+  };
+  const fa = parse(p.get("fra"), p.get("ft")), ta = parse(p.get("til"), p.get("tt"));
+  if (fa) fields.fra.set(fa);
+  if (ta) fields.til.set(ta);
+  if (fa && ta) void calc();
+}
+
+function verdictHtml(u: Route): string {
+  const sameIsland = !!u.oe && u.oe[0] === u.oe[1];
+  if (u.lyskryds === 0) {
+    const km = u.oe ? islandKm.get(u.oe[0]) : undefined;
+    const where = km ? ` Begge adresser ligger på ${u.oe![0] === 0 ? "den store ø" : "samme ø"} med ${fmtKm(km)} vej uden lyskryds.` : "";
+    return `<div class="verdict verdict-go"><div class="plate" aria-hidden="true"><span class="plate-num">0</span><span class="plate-unit">lyskryds</span></div>
+      <div class="verdict-text"><p class="verdict-title">Hele vejen uden rødt lys</p><p>Den grønne rute kører ikke gennem et eneste lyskryds.${where}</p></div></div>`;
+  }
+  const why = sameIsland
+    ? "Adresserne ligger på samme ø, men ensrettede veje tvinger ruten gennem lyskryds."
+    : "Fra og Til ligger på hver sin ø, så ruten må krydse mindst ét lyskryds.";
+  return `<div class="verdict verdict-min"><div class="plate" aria-hidden="true"><span class="plate-num">${nf.format(u.lyskryds)}</span><span class="plate-unit">lyskryds</span></div>
+    <div class="verdict-text"><p class="verdict-title">Det går ikke helt uden: mindst ${plural(u.lyskryds, "lyskryds", "lyskryds")}</p><p>${why} Den grønne rute har så få som muligt.</p></div></div>`;
+}
+
+function statsHtml(r: Route): string {
+  const cls = r.lyskryds === 0 ? "is-zero" : "is-some";
+  return `<dl class="r-stats"><div><dt>køretid</dt><dd>${fmtTime(r.tid_s)}</dd></div><div><dt>distance</dt><dd>${fmtDist(r.distance_m)}</dd></div><div><dt>lyskryds</dt><dd class="${cls}">${nf.format(r.lyskryds)}</dd></div></dl>`;
+}
+
+function routesHtml(u: Route, n: Route, same: boolean): string {
+  const row = (k: string, cls: string, name: string, r: Route) =>
+    `<li><button type="button" class="route-row ${cls}" data-k="${k}" aria-pressed="true"><span class="r-line" aria-hidden="true"></span><span class="r-name">${name}</span><span class="r-vis">Vises</span>${statsHtml(r)}</button></li>`;
+  const freeName = same ? "Hurtigste rute, og med færrest lyskryds" : u.lyskryds === 0 ? "Uden lyskryds" : "Færrest lyskryds";
+  return `<ul class="routes" aria-label="Ruter på kortet. Tryk for at vise eller skjule.">${row("uden", "is-free", freeName, u)}${same ? "" : row("normal", "is-fast", "Hurtigste rute", n)}</ul>`;
+}
+
+function noteHtml(u: Route, n: Route, same: boolean): string {
+  if (same) return `<p class="note">Den hurtigste rute er allerede den med færrest lyskryds, så der er kun én rute at vise.</p>`;
+  const saved = n.lyskryds - u.lyskryds;
+  const extra = u.tid_s - n.tid_s;
+  const cost = extra < 60 ? "uden at det koster tid" : `for <strong>${fmtTime(extra)}</strong> ekstra køretid`;
+  return `<p class="note">Du slipper for <strong>${plural(saved, "lyskryds", "lyskryds")}</strong> ${cost}.</p>` + signalLegend(u);
+}
+
+function signalLegend(u: Route): string {
+  const free = u.lyskryds > 0 ? `<li><span class="key key-signal" aria-hidden="true"></span><span>Lyskryds på den grønne rute</span></li>` : "";
+  return `<ul class="legend legend-route">${free}<li><span class="key key-ring" aria-hidden="true"></span><span>Lyskryds på den hurtigste rute</span></li></ul>`;
 }

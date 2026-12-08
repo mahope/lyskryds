@@ -2,28 +2,52 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
 import "maplibre-gl/dist/maplibre-gl.css";
+import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupRoute } from "./route";
+import { fmtKm, isMobile, islandKm, mapPadding, nf, totals } from "./util";
 
-// Otte tydelige farver; nabo-øer har forskelligt indeks (pipeline/greedy_colors)
-const PALETTE = ["#2b59c3", "#1f9d55", "#d9480f", "#7048e8", "#0c8599", "#c2255c", "#a07a00", "#5c940d"];
+// Farver til de mindre øer. Nabo-øer har forskelligt indeks c (pipeline/greedy_colors).
+// Valgt så de kan skelnes med de almindelige former for farveblindhed, og uden rødt og
+// grønt, som er forbeholdt lyskryds og ruten uden lyskryds.
+const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4", "#8a5a2b", "#3d8f86"];
+const BIG_ISLAND = "#7d93b0";
+const STUB = "#a3a9b2";
+const FYN: [[number, number], [number, number]] = [[9.68, 54.73], [10.98, 55.62]];
 
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
-  center: [10.35, 55.3],
-  zoom: 8.6,
+  bounds: location.hash ? undefined : FYN,
+  fitBoundsOptions: { padding: mapPadding(24) },
   hash: true,
-  attributionControl: { compact: true },
+  attributionControl: false,
+  dragRotate: false,
+  pitchWithRotate: false,
 });
-if (window.matchMedia("(min-width: 721px)").matches) map.setPadding({ left: 380, top: 0, right: 0, bottom: 0 });
-else map.setPadding({ left: 0, top: 0, right: 0, bottom: window.innerHeight * 0.4 });
+map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.addControl(new maplibregl.AttributionControl({ compact: true }), isMobile() ? "top-left" : "bottom-right");
+// Kompakt kildeangivelse starter foldet ud; på mobil folder vi den sammen til (i)-knappen.
+// Kilderne står også nederst i panelet.
+if (isMobile())
+  map.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
 
-const fmt = new Intl.NumberFormat("da-DK");
+// Panelet kan klappes sammen på mobil, så kortet får hele skærmen.
+const toggle = document.getElementById("sheet-toggle") as HTMLButtonElement;
+const body = document.getElementById("panel-body")!;
+export function setSheet(open: boolean) {
+  body.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
+}
+toggle.addEventListener("click", () => setSheet(body.hidden === true));
 
-map.on("load", () => {
-  map.addSource("islands", { type: "geojson", data: "/data/islands.geojson" });
+const isBig = ["==", ["get", "id"], 0];
+const isStub = ["==", ["get", "id"], -1];
+
+map.on("load", async () => {
+  map.addSource("islands", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("signals", { type: "geojson", data: "/data/signals.geojson" });
 
   map.addLayer({
@@ -32,9 +56,24 @@ map.on("load", () => {
     source: "islands",
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
-      "line-color": ["match", ["get", "c"], ...PALETTE.flatMap((col, i) => [i, col]), "#9aa0aa"] as any,
-      "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.8, 11, 2, 15, 5],
+      "line-color": ["case", isStub, STUB, isBig, BIG_ISLAND,
+        ["match", ["get", "c"], ...PALETTE.flatMap((col, i) => [i, col]), STUB]] as any,
+      "line-width": ["interpolate", ["linear"], ["zoom"],
+        7, ["case", isBig, 0.6, isStub, 0.6, 1.2],
+        11, ["case", isBig, 1.4, isStub, 1, 2.6],
+        15, ["case", isBig, 3.5, isStub, 2.5, 6]] as any,
       "line-opacity": 0.9,
+    },
+  });
+  map.addLayer({
+    id: "island-sel",
+    type: "line",
+    source: "islands",
+    filter: ["==", ["get", "id"], -999],
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "#14171c",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.6, 11, 3.2, 15, 7],
     },
   });
   map.addLayer({
@@ -42,54 +81,90 @@ map.on("load", () => {
     type: "circle",
     source: "signals",
     paint: {
-      "circle-color": "#e5484d",
-      "circle-stroke-color": "#fff",
-      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 1.5],
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 1.8, 12, 4, 16, 8],
+      "circle-color": "#d42a2f",
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 2, 12, 4.5, 16, 8],
     },
   });
 
-  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true });
-  map.on("click", "islands", (e) => {
-    const p = e.features?.[0]?.properties as { id: number; km: number } | undefined;
-    if (!p) return;
-    const text =
-      p.id < 0
-        ? "Stump mellem to lyskryds"
-        : `Ø nr. ${fmt.format(p.id + 1)} af ${fmt.format(islandCount)}: ${fmt.format(p.km)} km vej uden lyskryds`;
-    popup.setLngLat(e.lngLat).setText(text).addTo(map);
-  });
+  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: "260px" });
+  popup.on("close", () => map.setFilter("island-sel", ["==", ["get", "id"], -999]));
+  const showPopup = (lngLat: maplibregl.LngLat, title: string, text: string) => {
+    const el = document.createElement("div");
+    const t = document.createElement("strong");
+    t.textContent = title;
+    el.append(t, text);
+    popup.setLngLat(lngLat).setDOMContent(el).addTo(map);
+  };
+
   map.on("click", "signals", (e) => {
     const n = (e.features?.[0]?.properties as { n: number } | undefined)?.n ?? 1;
-    popup.setLngLat(e.lngLat).setText(`Lyskryds (${n} signal${n === 1 ? "" : "er"} i OSM)`).addTo(map);
+    showPopup(e.lngLat, "Lyskryds", `Tegnet med ${nf.format(n)} signal${n === 1 ? "" : "er"} i OpenStreetMap.`);
+  });
+  map.on("click", "islands", (e) => {
+    if (map.queryRenderedFeatures(e.point, { layers: ["signals"] }).length) return;
+    const p = e.features?.[0]?.properties as { id: number; km: number } | undefined;
+    if (!p) return;
+    if (p.id < 0) {
+      showPopup(e.lngLat, "Stump mellem to lyskryds", "Et kort vejstykke, der ender i et lyskryds i begge ender.");
+      return;
+    }
+    map.setFilter("island-sel", ["==", ["get", "id"], p.id]);
+    const share = totals.km ? (p.km / totals.km) * 100 : 0;
+    const shareTxt = share >= 1 ? `${nf.format(Math.round(share))} %` : "under 1 %";
+    showPopup(
+      e.lngLat,
+      p.id === 0 ? "Den store ø" : `Ø nr. ${nf.format(p.id + 1)} af ${nf.format(totals.islands)}`,
+      `${fmtKm(p.km)} vej, du kan køre rundt på uden lyskryds. Det er ${shareTxt} af Fyns veje.`,
+    );
   });
   for (const layer of ["islands", "signals"]) {
     map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
   }
+
+  const islandsToggle = document.getElementById("show-islands") as HTMLInputElement;
+  islandsToggle.addEventListener("change", () => {
+    const v = islandsToggle.checked ? "visible" : "none";
+    for (const l of ["islands", "island-sel", "signals"]) map.setLayoutProperty(l, "visibility", v);
+  });
+
   setupRoute(map);
+
+  // Øerne hentes selv, så størrelsen pr. ø kan slås op i ruteresultatet.
+  try {
+    const gj = (await (await fetch("/data/islands.geojson")).json()) as GeoJSON.FeatureCollection;
+    for (const f of gj.features) {
+      const p = f.properties as { id: number; km: number };
+      islandKm.set(p.id, p.km);
+    }
+    (map.getSource("islands") as maplibregl.GeoJSONSource).setData(gj);
+  } catch {
+    document.querySelector(".hint")!.textContent = "Øerne kunne ikke hentes. Prøv at genindlæse siden.";
+  }
 });
 
-let islandCount = 0;
 type Stats = {
   region: string; lyskryds: number; veje_km: number; oer: number; oer_over_1km: number;
   stoerste_oe_km: number; stoerste_oe_andel: number; built: string;
 };
 fetch("/api/stats")
-  .then((r) => r.json() as Promise<Stats>)
+  .then((r) => (r.ok ? (r.json() as Promise<Stats>) : Promise.reject()))
   .then((s) => {
-    islandCount = s.oer;
+    totals.km = s.veje_km;
+    totals.islands = s.oer;
+    const share = `${Math.round(s.stoerste_oe_andel * 100)} %`;
+    document.getElementById("big-share")!.textContent = share;
     const rows: [string, string][] = [
-      ["Region", s.region === "fyn" ? "Fyn og øerne" : s.region],
-      ["Lyskryds", fmt.format(s.lyskryds)],
-      ["Kørbare veje", `${fmt.format(Math.round(s.veje_km))} km`],
-      ["Lyskryds-fri øer", fmt.format(s.oer)],
-      ["… heraf over 1 km", fmt.format(s.oer_over_1km)],
-      ["Største ø", `${fmt.format(Math.round(s.stoerste_oe_km))} km (${Math.round(s.stoerste_oe_andel * 100)} %)`],
-      ["OSM-data fra", new Date(s.built).toLocaleDateString("da-DK")],
+      ["Lyskryds", nf.format(s.lyskryds)],
+      ["Kørbare veje", fmtKm(s.veje_km)],
+      ["Lyskryds-fri øer", nf.format(s.oer)],
+      ["Heraf over 1 km vej", nf.format(s.oer_over_1km)],
+      ["Største ø", `${fmtKm(s.stoerste_oe_km)} (${share})`],
+      ["OSM-data fra", new Date(s.built).toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" })],
     ];
-    const dl = document.getElementById("stats-list")!;
-    dl.replaceChildren(
+    document.getElementById("stats-list")!.replaceChildren(
       ...rows.flatMap(([k, v]) => {
         const dt = document.createElement("dt");
         dt.textContent = k;
@@ -100,5 +175,5 @@ fetch("/api/stats")
     );
   })
   .catch(() => {
-    document.getElementById("stats-list")!.textContent = "Kunne ikke hente tal.";
+    document.getElementById("stats-list")!.textContent = "Tallene kunne ikke hentes lige nu.";
   });
