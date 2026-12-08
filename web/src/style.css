@@ -254,6 +254,21 @@ body.has-route #about { display: none; }
 .hint { font-size: 14px; color: var(--muted) !important; margin: 0 !important; }
 
 .layer-toggle { margin-top: -8px; }
+/* Afkrydsning i planlæggeren (Undgå motorvej, #19) */
+.check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--go); }
+/* Vejvisning (#15) */
+.directions { margin: 12px 0 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.directions summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: pointer; font-weight: 650; font-size: 14px; list-style: none; }
+.directions summary::-webkit-details-marker { display: none; }
+.directions summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(-45deg); transition: transform 150ms; flex: none; }
+.directions[open] summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .directions summary::before { transition: none; } }
+.directions ol { margin: 0; padding: 4px 12px 10px 36px; max-height: 320px; overflow-y: auto; }
+.directions li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--line); }
+.directions li:first-child { border-top: 0; }
+.directions .d-dist { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.directions .d-end { font-weight: 650; }
 .jump-h { margin: 0 0 8px; font-size: 14px; font-weight: 650; color: var(--muted); }
 .switch { display: inline-flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 44px; margin: 0; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }

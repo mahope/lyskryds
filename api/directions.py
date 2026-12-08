@@ -10,7 +10,8 @@ import math
 import numpy as np
 
 UNNAMED = "vej uden navn"
-LOOKAHEAD_M = 30.0  # kursen måles over de første/sidste ca. 30 m af et trin
+LOOKAHEAD_M = 30.0
+SHORT_M = 50.0  # kortere mellemstykker mellem to stykker af samme vej er ikke et trin  # kursen måles over de første/sidste ca. 30 m af et trin
 
 
 def _bearing(p: np.ndarray, q: np.ndarray, coslat: float) -> float:
@@ -37,6 +38,14 @@ def _end_point(coords: np.ndarray, coslat: float, from_start: bool) -> tuple[np.
     return (p, q) if from_start else (q, p)
 
 
+def _label(names, nid: int) -> str:
+    """Vejens navn; et rent vejnummer (OSM ref, fx "160") skrives "rute 160"."""
+    if nid < 0 or names is None:
+        return UNNAMED
+    n = str(names[nid])
+    return f"rute {n}" if n.isdigit() else n
+
+
 def turn_text(delta: float) -> str:
     """Retning ud fra kursændringen i grader (positiv = mod højre)."""
     a = abs(delta)
@@ -61,11 +70,22 @@ def directions(pieces: list[tuple[int, float, np.ndarray]], names, coslat: float
             steps[-1][2].append(coords)
         else:
             steps.append([nid, length, [coords]])
+    # et kort mellemstykke mellem to stykker af samme vej (fx et kryds med et vejnummer) er
+    # ikke et trin: det lægges sammen med vejen på begge sider
+    i = 1
+    while i < len(steps) - 1:
+        if steps[i][1] < SHORT_M and steps[i - 1][0] == steps[i + 1][0]:
+            prev, mid, nxt = steps[i - 1], steps[i], steps[i + 1]
+            prev[1] += mid[1] + nxt[1]
+            prev[2].extend(mid[2] + nxt[2])
+            del steps[i:i + 2]
+        else:
+            i += 1
     out = []
     prev_end = None
     for i, (nid, length, parts) in enumerate(steps):
         coords = np.concatenate(parts)
-        navn = str(names[nid]) if nid >= 0 and names is not None else UNNAMED
+        navn = _label(names, nid)
         if i == 0:
             tekst = "Kør ad"
         else:
@@ -76,5 +96,6 @@ def directions(pieces: list[tuple[int, float, np.ndarray]], names, coslat: float
                 d = _bearing(*start, coslat) - _bearing(*prev_end, coslat)
                 tekst = turn_text((d + 180) % 360 - 180)
         prev_end = _end_point(coords, coslat, False)
-        out.append({"tekst": f"{tekst} {navn}", "navn": None if nid < 0 else navn, "m": round(float(length))})
+        out.append({"tekst": f"{tekst} {navn}", "navn": None if nid < 0 or names is None else navn,
+                    "m": round(float(length))})
     return out

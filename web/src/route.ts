@@ -2,6 +2,7 @@ import * as maplibregl from "maplibre-gl";
 import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
 import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
+import { directionsHtml, type Step } from "./directions";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -13,6 +14,7 @@ type Route = {
   lyskryds_punkter: [number, number][];
   oe?: [number, number] | null;
   geometri: GeoJSON.LineString;
+  vejvisning?: Step[];
 };
 type RouteResponse = { uden_lyskryds: Route; normal: Route };
 
@@ -249,6 +251,8 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
   const form = document.getElementById("route-form") as HTMLFormElement;
   const go = document.getElementById("go") as HTMLButtonElement;
   const result = document.getElementById("result")!;
+  // "Undgå motorvej" (#19): ruterne beregnes uden motorveje og -ramper
+  const avoidMw = document.getElementById("avoid-motorway") as HTMLInputElement;
   const fields = { fra: new AddressField("fra"), til: new AddressField("til") };
 
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -430,7 +434,8 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
       result.innerHTML = `<p class="loading-row"><span class="spinner"></span>Beregner ruten uden lyskryds og den hurtigste rute…</p>`;
     }, 200);
     try {
-      const r = await fetch(`/api/rute?fra=${a.lon},${a.lat}&til=${b.lon},${b.lat}`);
+      const mw = avoidMw.checked ? "&undgaa=motorvej" : "";
+      const r = await fetch(`/api/rute?fra=${a.lon},${a.lat}&til=${b.lon},${b.lat}${mw}`);
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
         throw new Error(typeof err.detail === "string" ? err.detail : "Serveren kunne ikke beregne ruten.");
@@ -479,9 +484,13 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
     url.searchParams.set("til", `${b.lon},${b.lat}`);
     url.searchParams.set("ft", a.tekst);
     url.searchParams.set("tt", b.tekst);
+    if (avoidMw.checked) url.searchParams.set("undgaa", "motorvej");
+    else url.searchParams.delete("undgaa");
     history.replaceState(null, "", url);
 
-    result.innerHTML = verdictHtml(u) + routesHtml(u, n, same) + noteHtml(u, n, same) +
+    const mwNote = avoidMw.checked ? `<p class="note">Ruterne undgår motorveje.</p>` : "";
+    result.innerHTML = verdictHtml(u) + routesHtml(u, n, same) + noteHtml(u, n, same) + mwNote +
+      directionsHtml(u.vejvisning, u.lyskryds === 0 ? "ruten uden lyskryds" : "ruten med færrest lyskryds") +
       `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
       `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
       `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>`;
@@ -541,6 +550,11 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
     return Number.isFinite(lon) && Number.isFinite(lat) && v ? { lon, lat, tekst: t || `${lat.toFixed(5)}, ${lon.toFixed(5)}` } : null;
   };
   const fa = parse(p.get("fra"), p.get("ft")), ta = parse(p.get("til"), p.get("tt"));
+  avoidMw.checked = p.get("undgaa") === "motorvej";
+  // skift beregner ruten igen, hvis der allerede er en
+  avoidMw.addEventListener("change", () => {
+    if (last) void calc();
+  });
   if (fa) fields.fra.set(fa);
   if (ta) fields.til.set(ta);
   if (fa && ta) void calc();

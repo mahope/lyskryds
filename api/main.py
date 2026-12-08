@@ -147,10 +147,10 @@ def _parse_lonlat(s: str) -> tuple[float, float]:
 
 
 @lru_cache(maxsize=ROUTE_CACHE_SIZE)
-def _route_cached(a: tuple[float, float], b: tuple[float, float]) -> Encoded:
+def _route_cached(a: tuple[float, float], b: tuple[float, float], no_motorway: bool = False) -> Encoded:
     """Begge ruter som færdigt JSON-body. Fejl (HTTPException) caches ikke."""
-    uden = ROUTER.route(a, b, avoid=True)
-    normal = ROUTER.route(a, b, avoid=False)
+    uden = ROUTER.route(a, b, avoid=True, no_motorway=no_motorway)
+    normal = ROUTER.route(a, b, avoid=False, no_motorway=no_motorway)
     if "fejl" in uden:
         raise HTTPException(422, uden["fejl"])
     if max(uden["snap_m"]) > MAX_SNAP_M:
@@ -162,15 +162,18 @@ def _route_cached(a: tuple[float, float], b: tuple[float, float]) -> Encoded:
 
 @app.get("/api/rute")
 def rute(request: Request, fra: str = Query(..., description="lon,lat"),
-         til: str = Query(..., description="lon,lat")):
+         til: str = Query(..., description="lon,lat"),
+         undgaa: str | None = Query(None, description="'motorvej' undgår motorveje og -ramper (#19)")):
     if ROUTER is None:
         raise HTTPException(503, "Routing-graf mangler")
     try:
         a, b = _parse_lonlat(fra), _parse_lonlat(til)
     except ValueError:
         raise HTTPException(400, "fra/til skal være 'lon,lat'")
+    if undgaa not in (None, "", "motorvej"):
+        raise HTTPException(400, "undgaa kan kun være 'motorvej'")
     # Ruten afhænger kun af data i imaget, så den må gerne caches en time
-    return respond(request, _route_cached(a, b), {"Cache-Control": "public, max-age=3600"})
+    return respond(request, _route_cached(a, b, undgaa == "motorvej"), {"Cache-Control": "public, max-age=3600"})
 
 
 
