@@ -35,7 +35,8 @@ To ting:
   kortet. Klikket snappes til nærmeste vej og navngives efter nærmeste adresse;
   efter Fra spørges der straks efter Til, og ruten beregnes. Esc annullerer.
 - Ø-info: under en valgt adresse står, hvilken lyskryds-fri ø den ligger på, hvor
-  meget vej øen har, og hvor mange lyskryds, minutter og km der er til den store ø.
+  meget vej øen har, og hvor mange lyskryds, minutter og km der er til den nærmeste
+  større ø og til den store ø.
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
@@ -112,9 +113,11 @@ Endpoints:
   tekst, adresse}`, hvor `tekst` er nærmeste adresse (inden for 60 m), "Nær …" (inden
   for 300 m) eller koordinaterne. `422`, hvis punktet ligger over 3 km fra en vej
 - `GET /api/oe?p=lon,lat`: den lyskryds-fri ø et punkt ligger på: `{oe, km, andel, oer,
-  til_stor_oe}`. `oe` er ø-id (0 = den store ø, -1 = stump mellem to lyskryds).
-  `til_stor_oe` er `{tid_s, distance_m, lyskryds, km}` for vejen til den store ø med
-  færrest lyskryds (null på den store ø, og når der ikke er vejforbindelse, fx Ærø)
+  til_stoerre_oe, til_stor_oe}`. `oe` er ø-id efter størrelse (0 = den store ø, -1 =
+  stump mellem to lyskryds). `til_stoerre_oe` og `til_stor_oe` er `{oe, km, tid_s,
+  distance_m, lyskryds}` for vejen til den nærmeste større ø hhv. den store ø, valgt med
+  færrest lyskryds og derefter kortest tid (null på den store ø, på stumper og uden
+  vejforbindelse, fx Ærø). Svarene caches som ruterne
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
   `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
   `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)

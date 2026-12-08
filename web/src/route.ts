@@ -1,6 +1,7 @@
 import * as maplibregl from "maplibre-gl";
 import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
 import { gpxFilename, routeGpx } from "./gpx";
+import { type IslandInfo, islandText } from "./island";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -222,27 +223,6 @@ class AddressField {
       }
     }
   }
-}
-
-type IslandInfo = {
-  oe: number | null;
-  km: number;
-  andel: number;
-  oer: number;
-  til_stor_oe: { tid_s: number; distance_m: number; lyskryds: number; km: number } | null;
-};
-
-export function islandText(d: IslandInfo): string {
-  if (d.oe === null) return "";
-  if (d.oe === -1) return "Ligger på en kort stump mellem to lyskryds.";
-  if (d.oe === 0) {
-    const share = Math.round(d.andel * 100);
-    return `Ligger på den store ø: ${fmtKm(d.km)} vej uden lyskryds (${share} % af vejene).`;
-  }
-  const where = `Ligger på ø nr. ${nf.format(d.oe + 1)} af ${nf.format(d.oer)} med ${fmtKm(d.km)} vej uden lyskryds.`;
-  const t = d.til_stor_oe;
-  if (!t) return `${where} Der er ingen vejforbindelse til den store ø.`;
-  return `${where} Til den store ø: ${plural(t.lyskryds, "lyskryds", "lyskryds")}, ${fmtTime(t.tid_s)}, ${fmtDist(t.distance_m)}.`;
 }
 
 function highlight(text: string, words: string[]): string {

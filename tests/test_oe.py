@@ -20,6 +20,7 @@ def test_paa_den_store_oe(client):
     assert d["km"] > 6000
     assert 0.7 < d["andel"] < 0.9
     assert d["til_stor_oe"] is None
+    assert d["til_stoerre_oe"] is None
 
 
 def test_lille_oe_har_vej_til_den_store(client):
@@ -28,12 +29,21 @@ def test_lille_oe_har_vej_til_den_store(client):
     t = d["til_stor_oe"]
     assert t["lyskryds"] >= 1  # man kan ikke nå en anden ø uden et lyskryds
     assert t["distance_m"] > 1000 and t["tid_s"] > 60
+    assert d["til_stoerre_oe"]["oe"] == 0  # næststørste ø: den nærmeste større er den store
+
+
+def test_naermeste_stoerre_oe_er_stoerre_og_naermere(client):
+    d = client.get("/api/oe?p=10.3830,55.3959").json()  # lille ø i Odense C
+    s, b = d["til_stoerre_oe"], d["til_stor_oe"]
+    assert s["km"] > d["km"]
+    assert (s["lyskryds"], s["tid_s"]) <= (b["lyskryds"], b["tid_s"])
 
 
 def test_oe_uden_vejforbindelse(client):
     d = client.get("/api/oe?p=10.40,54.88").json()  # Ærø: kun færge
     assert d["oe"] not in (0, -1)
     assert d["til_stor_oe"] is None
+    assert d["til_stoerre_oe"] is None
 
 
 def test_fejl(client):

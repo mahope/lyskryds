@@ -177,12 +177,12 @@ def punkt(p: str = Query(..., description="lon,lat, fx et klik på kortet")):
 
 @lru_cache(maxsize=ROUTE_CACHE_SIZE)
 def _oe_cached(lon: float, lat: float) -> dict:
-    return ROUTER.island_info(lon, lat)
+    return ROUTER.island_info(lon, lat, max_snap_m=MAX_SNAP_M)
 
 
 @app.get("/api/oe")
 def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
-    """Den lyskryds-fri ø et punkt ligger på, dens størrelse og vejen til den store ø."""
+    """Den lyskryds-fri ø et punkt ligger på, dens størrelse og vejen til større øer."""
     if ROUTER is None:
         raise HTTPException(503, "Routing-graf mangler")
     try:
@@ -192,7 +192,7 @@ def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
     info = _oe_cached(lon, lat)
     if info["snap_m"] > MAX_SNAP_M:
         raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
-    return info
+    return dict(info)  # kopi, så cachen aldrig ændres udefra
 
 
 @app.get("/api/health")

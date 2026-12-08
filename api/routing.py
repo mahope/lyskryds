@@ -9,6 +9,7 @@ gå ud ad begge ender af kanten.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,12 +113,13 @@ class Router:
         s, t = self.g_start[e], self.g_start[e + 1]
         return np.column_stack([self.g_lon[s:t], self.g_lat[s:t]]).astype(np.float64)
 
-    def island_info(self, lon: float, lat: float) -> dict:
-        """Hvilken lyskryds-fri ø et punkt ligger på, hvor stor den er, og vejen til den store ø.
+    def island_info(self, lon: float, lat: float, max_snap_m: float = math.inf) -> dict:
+        """Hvilken lyskryds-fri ø et punkt ligger på, hvor stor den er, og vejen videre.
 
         Øen findes ud fra den kant, punktet snappes til (-1 = en stump mellem to lyskryds).
-        Ligger punktet ikke på den store ø (id 0), findes vejen dertil med færrest lyskryds
-        og derefter kortest køretid (samme cost som ruterne); den krydser mindst ét lyskryds.
+        For en ø, der ikke er den store (id 0), findes vejen til den nærmeste større ø og
+        til den store ø; begge krydser mindst ét lyskryds. Ligger punktet længere end
+        `max_snap_m` fra vejnettet, eller på en stump, springes vejene over.
         """
         s = self.snap(lon, lat)
         if self.e_island is None:
@@ -126,26 +128,38 @@ class Router:
         total = float(self.island_km.sum())
         km = float(self.island_km[isl]) if isl >= 0 else float(self.e_len[s.edge]) / 1000
         out = {"oe": isl, "km": round(km, 3), "andel": round(km / total, 4) if total else 0.0,
-               "oer": len(self.island_km), "snap_m": round(s.dist_m, 1), "til_stor_oe": None}
-        if isl == 0 or not len(self.island_km):
+               "oer": len(self.island_km), "snap_m": round(s.dist_m, 1),
+               "til_stoerre_oe": None, "til_stor_oe": None}
+        if isl <= 0 or s.dist_m > max_snap_m:
             return out
-        starts = sorted({int(self.e_u[s.edge]), int(self.e_v[s.edge])})
-        # Mål på den store ø: det nærmeste med færrest signalnoder og det hurtigst nåede.
-        # Ruterne minimerer signalnoder, ikke kryds, så alle fire kombinationer af mål og
-        # rutetype prøves, og den med færrest kryds (derefter kortest tid) vises.
-        cand = []
-        for graph in (self.g_signal, self.g_time):
-            dist = dijkstra(graph, directed=True, indices=starts, min_only=True)
-            dist = np.where(self.v_island == 0, dist, np.inf)
-            node = int(np.argmin(dist))
-            if not np.isfinite(dist[node]):
-                continue  # ingen vejforbindelse (fx Ærø, kun færge)
-            goal = (float(self.v_lon[node]), float(self.v_lat[node]))
-            cand += [r for r in (self.route((lon, lat), goal, avoid=a) for a in (True, False)) if "fejl" not in r]
-        if cand:
-            r = min(cand, key=lambda r: (r["lyskryds"], r["tid_s"]))
-            out["til_stor_oe"] = {"tid_s": r["tid_s"], "distance_m": r["distance_m"],
-                                  "lyskryds": r["lyskryds"], "km": round(float(self.island_km[0]), 1)}
+        # Kun de ender af startkanten, man må køre ud ad (ensretning)
+        ow = int(self.e_ow[s.edge])
+        starts = sorted({int(n) for n, ok in ((self.e_u[s.edge], ow <= 0), (self.e_v[s.edge], ow >= 0)) if ok})
+        # Mål: knuder på en større ø hhv. den store ø. Fra hvert mål vælges den nærmeste knude
+        # både med færrest signalnoder (g_signal) og hurtigst (g_time). Ruterne minimerer
+        # signalnoder, ikke kryds, så alle kombinationer af mål og rutetype prøves, og den
+        # med færrest kryds (derefter kortest tid) vises.
+        node_km = np.where(self.v_island >= 0, self.island_km[np.maximum(self.v_island, 0)], -1.0)
+        targets = {"til_stoerre_oe": node_km > km, "til_stor_oe": self.v_island == 0}
+        dists = [dijkstra(g, directed=True, indices=starts, min_only=True) for g in (self.g_signal, self.g_time)]
+        routes: dict[int, list[dict]] = {}
+        for key, mask in targets.items():
+            cand = []
+            for dist in dists:
+                d = np.where(mask, dist, np.inf)
+                node = int(np.argmin(d))
+                if not np.isfinite(d[node]):
+                    continue  # ingen vejforbindelse (fx Ærø, kun færge)
+                goal = (float(self.v_lon[node]), float(self.v_lat[node]))
+                if node not in routes:  # samme mål for begge nøgler beregnes kun én gang
+                    routes[node] = [r for r in (self.route((lon, lat), goal, avoid=a) for a in (True, False))
+                                    if "fejl" not in r]
+                cand += [(r, node) for r in routes[node]]
+            if cand:
+                r, node = min(cand, key=lambda c: (c[0]["lyskryds"], c[0]["tid_s"]))
+                oe = int(self.v_island[node])
+                out[key] = {"oe": oe, "km": round(float(self.island_km[oe]), 1), "tid_s": r["tid_s"],
+                            "distance_m": r["distance_m"], "lyskryds": r["lyskryds"]}
         return out
 
     def snap_point(self, lon: float, lat: float) -> tuple[float, float, Snap]:
