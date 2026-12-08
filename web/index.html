@@ -27,6 +27,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
+    <a class="skip-link" href="#panel">Gå til ruteplanlæggeren</a>
     <div id="map" role="region" aria-label="Kort over Danmark med lyskryds-fri øer og ruten"></div>
     <div id="opland-bar" class="opland-bar" role="group" aria-label="Opland uden lyskryds" hidden>
       <span id="opland-text" class="opland-text" role="status"></span>
@@ -44,7 +45,7 @@
       <button type="button" id="pick-cancel" class="pick-cancel" hidden>Annullér</button>
     </div>
 
-    <aside id="panel">
+    <main id="panel" tabindex="-1" aria-labelledby="panel-title">
       <header class="masthead">
         <svg class="mark" viewBox="0 0 24 40" aria-hidden="true">
           <rect x="1" y="1" width="22" height="38" rx="7" />
@@ -53,7 +54,7 @@
           <circle cx="12" cy="30" r="4.4" class="on" />
         </svg>
         <div class="brand">
-          <h1>Lyskryds</h1>
+          <h1 id="panel-title">Lyskryds</h1>
           <p class="tagline">Kør gennem Danmark uden at holde for rødt</p>
         </div>
         <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
@@ -62,6 +63,7 @@
         </button>
       </header>
 
+      <div id="route-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <div id="panel-body" class="panel-body">
         <form id="route-form" class="planner" novalidate>
           <div class="stops">
@@ -118,7 +120,7 @@
           </button>
         </form>
 
-        <div id="result" aria-live="polite"></div>
+        <div id="result"></div>
 
         <section id="about" class="about" aria-labelledby="about-h">
           <h2 id="about-h">Sådan læser du kortet</h2>
@@ -162,7 +164,7 @@
           <button type="button" id="shortcut-open" class="btn-secondary" aria-keyshortcuts="?">Tastaturgenveje</button>
         </footer>
       </div>
-    </aside>
+    </main>
     <dialog id="shortcut-help" aria-labelledby="shortcut-heading">
       <h2 id="shortcut-heading">Tastaturgenveje</h2>
       <dl>
