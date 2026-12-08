@@ -12,12 +12,21 @@ import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
 
-// Farver til de mindre øer. Nabo-øer har forskelligt indeks c (pipeline/greedy_colors).
-// Valgt så de kan skelnes med de almindelige former for farveblindhed, og uden rødt og
-// grønt, som er forbeholdt lyskryds og ruten uden lyskryds.
-const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4", "#8a5a2b", "#3d8f86"];
-const BIG_ISLAND = "#7d93b0";
-const STUB = "#a3a9b2";
+import { setupTheme, createStyleSwitcher, STYLE_URL, islandColor, keepOverlays, themeLayer, type Theme } from "./theme";
+
+// Vent med stilskift til de egne lag og deres interaktioner er oprettet.
+let ready = false;
+let theme: Theme = "light";
+const switchStyle = createStyleSwitcher((next, style) => {
+  map.setStyle(style, {
+    transformStyle: (previous, current) => keepOverlays(previous, current, next),
+  });
+});
+theme = setupTheme(next => {
+  theme = next;
+  if (ready) void switchStyle(next);
+});
+const initialTheme = theme;
 
 // MapLibre skriver selv hash ved kortbevægelser, også under opstart.
 const initialView = parseMapHash(location.hash);
@@ -27,7 +36,7 @@ if (initialUrl.href !== location.href) history.replaceState(history.state, "", i
 
 const map = new maplibregl.Map({
   container: "map",
-  style: "https://tiles.openfreemap.org/styles/positron",
+  style: STYLE_URL[initialTheme],
   bounds: initialView ? undefined : REGIONS.danmark.bounds,
   fitBoundsOptions: { padding: mapPadding(24) },
   hash: true,
@@ -121,7 +130,7 @@ for (const { name, bounds } of Object.values(REGIONS)) {
 const isBig = ["==", ["get", "id"], 0];
 const isStub = ["==", ["get", "id"], -1];
 
-map.on("load", async () => {
+map.once("load", async () => {
   // Første fuldt tegnede grundkort (målinger i scripts/maal-frontend.cjs).
   performance.mark("kort-klar");
   map.addSource("islands", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -133,8 +142,7 @@ map.on("load", async () => {
     source: "islands",
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
-      "line-color": ["case", isStub, STUB, isBig, BIG_ISLAND,
-        ["match", ["get", "c"], ...PALETTE.flatMap((col, i) => [i, col]), STUB]] as any,
+      "line-color": islandColor(initialTheme),
       "line-width": ["interpolate", ["linear"], ["zoom"],
         7, ["case", isBig, 0.6, isStub, 0.6, 1.2],
         11, ["case", isBig, 1.4, isStub, 1, 2.6],
@@ -269,7 +277,14 @@ map.on("load", async () => {
   // Øerne hentes i fliser efter zoom (#4, #8): forenklet oversigt langt ude, fliser for
   // udsnittet tættere på. Indekset giver øernes størrelse (til ruteresultatet) og
   // hvilke fliser der findes.
-  const islandSrc = map.getSource("islands") as maplibregl.GeoJSONSource;
+  ready = true;
+  // Også første indlæsning skal have de tematilpassede farver.
+  if (theme !== initialTheme) void switchStyle(theme);
+  for (const id of ["island-sel", "opland", "opland-casing", "route-free"]) {
+    const layer = map.getStyle().layers.find(l => l.id === id)!;
+    const themed = themeLayer(layer, initialTheme);
+    if (themed.type === "line") map.setPaintProperty(id, "line-color", themed.paint?.["line-color"]);
+  }
   const loaded = new Map<string, Promise<GeoJSON.Feature[]>>();
   const existing = new Set<string>();
   const hint = document.querySelector(".hint")!;
@@ -300,7 +315,7 @@ map.on("load", async () => {
     try {
       const parts = await Promise.all(keys.map(fetchTile));
       if (my !== tileSeq) return; // kortet er flyttet videre imens
-      islandSrc.setData({ type: "FeatureCollection", features: parts.flat() });
+      (map.getSource("islands") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: parts.flat() });
       shown = sig;
       hint.textContent = hintText;
     } catch {

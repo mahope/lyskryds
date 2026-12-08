@@ -2,7 +2,10 @@
 import "@fontsource-variable/overpass";
 import "./indsigt.css";
 import { type District, type Insight, type SortKey, type SortDirection, districtHref, filterDistricts, sortDistricts, islandLine, islandName, pct, perHundred, topBy } from "./insight-data";
+import { setupTheme } from "./theme";
 import { fmtKm, nf } from "./util";
+
+setupTheme();
 
 const TOP = 12;
 
