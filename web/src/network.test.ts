@@ -53,3 +53,16 @@ test("timeout gælder også mens svaret læses", async () => {
     }));
   }, 5), (e) => e instanceof RouteError && e.kind === "timeout");
 });
+
+test("health skelner opvarmning, HTTP-fejl og manglende forbindelse under retry", async () => {
+  const states: unknown[] = [];
+  const statuses = [503, 404, 403, 500, null, 200];
+  await waitForHealth((state) => states.push(state), async () => {
+    const status = statuses.shift();
+    if (status === null) throw new TypeError("offline");
+    return new Response(null, { status });
+  }, async () => {});
+  assert.deepEqual(states, [
+    "warming", "error", "error", "error", "connection",
+  ]);
+});

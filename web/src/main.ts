@@ -25,8 +25,10 @@ window.addEventListener("online", syncOffline);
 window.addEventListener("offline", syncOffline);
 syncOffline();
 
-const ready = waitForHealth(() => {
-  warming.textContent = "Kortet varmer op …";
+const ready = waitForHealth((state) => {
+  warming.textContent = state === "warming" ? "Kortet varmer op …"
+    : state === "error" ? "Serveren meldte en fejl. Vi prøver igen automatisk."
+      : "Ingen forbindelse til serveren. Vi prøver igen automatisk.";
 }).then(() => { warming.textContent = ""; });
 
 const map = new maplibregl.Map({
@@ -177,6 +179,7 @@ map.on("load", async () => {
     for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
+  islandsToggle.disabled = false;
   document.getElementById("route-form")!.inert = false;
   setupRoute(map, {
     setSheet,

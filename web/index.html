@@ -27,25 +27,26 @@
     </div>
 
     <aside id="panel">
-      <header class="masthead">
-        <svg class="mark" viewBox="0 0 24 40" aria-hidden="true">
-          <rect x="1" y="1" width="22" height="38" rx="7" />
-          <circle cx="12" cy="10" r="4.4" class="off" />
-          <circle cx="12" cy="20" r="4.4" class="off" />
-          <circle cx="12" cy="30" r="4.4" class="on" />
-        </svg>
-        <div class="brand">
-          <h1>Lyskryds</h1>
-          <p class="tagline">Kør gennem Danmark uden at holde for rødt</p>
+      <header class="panel-header">
+        <div class="masthead">
+          <svg class="mark" viewBox="0 0 24 40" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="38" rx="7" />
+            <circle cx="12" cy="10" r="4.4" class="off" />
+            <circle cx="12" cy="20" r="4.4" class="off" />
+            <circle cx="12" cy="30" r="4.4" class="on" />
+          </svg>
+          <div class="brand">
+            <h1>Lyskryds</h1>
+            <p class="tagline">Kør gennem Danmark uden at holde for rødt</p>
+          </div>
+          <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+            <span>Skjul</span>
+          </button>
         </div>
-        <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
-          <span>Skjul</span>
-        </button>
+        <div id="offline-status" class="connection-status" role="status"></div>
+        <div id="warming-status" class="connection-status" role="status"></div>
       </header>
-
-      <div id="offline-status" class="connection-status" role="status"></div>
-      <div id="warming-status" class="connection-status" role="status"></div>
 
       <div id="panel-body" class="panel-body">
         <form id="route-form" class="planner" novalidate inert>
@@ -119,7 +120,7 @@
 
         <div class="layer-toggle">
           <label class="switch">
-            <input type="checkbox" id="show-islands" checked />
+            <input type="checkbox" id="show-islands" checked disabled />
             <span class="switch-track" aria-hidden="true"></span>
             <span>Vis øerne på kortet</span>
           </label>

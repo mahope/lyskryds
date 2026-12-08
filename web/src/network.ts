@@ -1,18 +1,20 @@
 // Health skal være klar, før vi henter data. Ventetiden vokser, men højst til 16 s.
 export async function waitForHealth(
-  onWaiting: () => void,
+  onWaiting: (state: "warming" | "error" | "connection") => void,
   request: typeof fetch = fetch,
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 ): Promise<void> {
   let delay = 1000;
   for (;;) {
+    let state: "warming" | "error" | "connection" = "connection";
     try {
       const response = await request("/api/health", { cache: "no-store", signal: AbortSignal.timeout(5000) });
       if (response.status === 200) return;
+      state = response.status === 503 ? "warming" : "error";
     } catch {
       // Serveren kan også være helt utilgængelig under genstart.
     }
-    onWaiting();
+    onWaiting(state);
     await sleep(delay);
     delay = Math.min(delay * 2, 16000);
   }
