@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#ffffff" />
     <title>Lyskryds: kør gennem Danmark uden at holde for rødt</title>
     <meta name="description" content="Find bilruten i Danmark uden lyskryds, og se de lyskryds-fri øer af veje." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='1' width='14' height='30' rx='5' fill='%2314171c'/><circle cx='16' cy='8.5' r='3.6' fill='%23434a55'/><circle cx='16' cy='16' r='3.6' fill='%23434a55'/><circle cx='16' cy='23.5' r='3.6' fill='%2322c07a'/></svg>" />
+    <link rel="icon" href="/icons/lyskryds.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Kort over Danmark med lyskryds-fri øer og ruten"></div>
@@ -141,5 +143,6 @@
       </div>
     </aside>
     <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/pwa.ts"></script>
   </body>
 </html>

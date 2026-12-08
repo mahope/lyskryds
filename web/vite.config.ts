@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
+import { pwa } from "./pwa.mjs";
 
 export default defineConfig({
+  plugins: [pwa()],
   build: {
     rolldownOptions: {
       input: { main: "index.html", indsigt: "indsigt.html" },
