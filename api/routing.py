@@ -2,19 +2,20 @@
 
 Grafen kommer fra pipeline/build.py (graph.npz). Hver kant u->v koster
 rejsetid + BIG * [v er lyskrydsnode]. BIG er større end enhver realistisk
-rejsetid, så Dijkstra minimerer først antallet af passerede lyskrydsnoder og
+rejsetid, så A*-søgningen minimerer først antallet af passerede lyskrydsnoder og
 derefter tiden. Start/mål snappes til nærmeste punkt på en kant, og ruten kan
 gå ud ad begge ender af kanten.
 """
 
 from __future__ import annotations
 
+import heapq
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
 BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
@@ -63,6 +64,24 @@ class Router:
         sig = self.v_signal[dst].astype(np.float64)
         self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
         self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
+        # A* kører i ren Python; lister er markant hurtigere at indeksere end numpy-arrays
+        self._adj = {
+            avoid: (g.indptr.tolist(), g.indices.tolist(), g.data.tolist())
+            for avoid, g in ((True, self.g_signal), (False, self.g_time))
+        }
+        vx, vy = self._xy(self.v_lon, self.v_lat).T
+        self._vx, self._vy = vx.tolist(), vy.tolist()
+        # højeste hastighed i grafen (m/s) med lidt luft, så heuristikken aldrig overvurderer
+        self.vmax = float(np.max(self.e_len / np.maximum(self.e_time, 0.01))) * 1.05
+        # ø pr. knude (-2 = lyskrydsnode eller ukendt). Øerne er sammenhængende komponenter
+        # uden lyskrydsnoder, så fra en knude på en anden ø end målet skal ruten mindst
+        # igennem én lyskrydsnode.
+        v_isl = np.full(self.nv, -2, dtype=np.int64)
+        if self.e_island is not None:
+            for end in (self.e_u, self.e_v):
+                ok = (self.e_island >= 0) & ~self.v_signal[end].astype(bool)
+                v_isl[end[ok]] = self.e_island[ok]
+        self._v_isl = v_isl.tolist()
 
         # KD-træ over alle geometripunkter (i meter) til snapping
         n_pts = np.diff(self.g_start)
@@ -75,6 +94,73 @@ class Router:
         b = (float(self.v_lon[self.nv // 2]), float(self.v_lat[self.nv // 2]))
         for avoid in (True, False):
             self.route(a, b, avoid=avoid)
+
+    def _astar(self, starts, ends, goal, goal_snap_m: float, avoid: bool,
+               goal_island: int | None = None, bound: float = math.inf):
+        """A* fra flere startknuder (med startomkostning) til flere slutknuder (med slutomkostning).
+
+        Heuristikken har to dele, som begge er tilladelige og konsistente:
+        - tid: max(0, luftlinje til `goal` - målets snapafstand) / vmax. Det snappede målpunkt
+          ligger højst snapafstanden fra `goal`, og ingen kant køres hurtigere end vmax.
+        - lyskryds (kun når de undgås): BIG for en knude på en anden ø end målkanten
+          (`goal_island`), for derfra skal ruten mindst igennem én lyskrydsnode.
+        Resultatet er derfor det samme som med Dijkstra, men med langt færre ekspanderede knuder.
+
+        Returnerer (cost, startindeks, knudesti, slutandel) eller None, hvis intet er
+        billigere end `bound`. Antal ekspanderede knuder gemmes i `last_expanded` (måling).
+        """
+        indptr, indices, weights = self._adj[avoid]
+        vx, vy, v_isl = self._vx, self._vy, self._v_isl
+        gx, gy = self._xy([goal[0]], [goal[1]])[0].tolist()
+        inv_v = 1.0 / self.vmax
+        hypot = math.hypot
+        push, pop = heapq.heappush, heapq.heappop
+        goal_isl = goal_island if avoid else None
+
+        def h(n: int) -> float:
+            t = max(0.0, hypot(vx[n] - gx, vy[n] - gy) - goal_snap_m) * inv_v
+            if goal_isl is not None and v_isl[n] != -2 and v_isl[n] != goal_isl:
+                t += BIG
+            return t
+
+        dist: dict[int, float] = {}
+        pred: dict[int, int] = {}
+        origin: dict[int, int] = {}  # startknude -> indeks i starts
+        heap: list[tuple[float, float, int]] = []
+        for si, (node, cost, _) in enumerate(starts):
+            if cost < dist.get(node, math.inf):
+                dist[node] = cost; pred[node] = -1; origin[node] = si
+                push(heap, (cost + h(node), cost, node))
+        end_cost: dict[int, tuple[float, float]] = {}
+        for node, cost, f in ends:
+            if cost < end_cost.get(node, (math.inf, 0.0))[0]:
+                end_cost[node] = (cost, f)
+
+        best, best_end, expanded = bound, -1, 0
+        while heap:
+            f, g, u = pop(heap)
+            if f >= best:
+                break
+            if g > dist[u]:
+                continue
+            expanded += 1
+            ec = end_cost.get(u)
+            if ec is not None and g + ec[0] < best:
+                best, best_end = g + ec[0], u
+            for k in range(indptr[u], indptr[u + 1]):
+                v = indices[k]
+                ng = g + weights[k]
+                if ng < dist.get(v, math.inf):
+                    dist[v] = ng; pred[v] = u
+                    push(heap, (ng + h(v), ng, v))
+        self.last_expanded = expanded
+        if best_end < 0:
+            return None
+        nodes = [best_end]
+        while pred[nodes[-1]] >= 0:
+            nodes.append(pred[nodes[-1]])
+        nodes.reverse()
+        return best, origin[nodes[0]], nodes, end_cost[best_end][1]
 
     def _xy(self, lon, lat):
         lon = np.asarray(lon, dtype=np.float64); lat = np.asarray(lat, dtype=np.float64)
@@ -124,7 +210,6 @@ class Router:
 
     def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True) -> dict:
         sa, sb = self.snap(*a), self.snap(*b)
-        graph = self.g_signal if avoid else self.g_time
         ea, eb = sa.edge, sb.edge
         # startender: (knude, startomkostning, andel vi kører til)
         starts = []
@@ -148,13 +233,12 @@ class Router:
             ow = self.e_ow[ea]
             if ow == 0 or (ow > 0 and sb.frac >= sa.frac) or (ow < 0 and sb.frac <= sa.frac):
                 best = (abs(sb.frac - sa.frac) * self.e_time[ea], None, None, None)
-        idx = [s[0] for s in starts]
-        dist, pred = dijkstra(graph, directed=True, indices=idx, return_predecessors=True)
-        for si, (snode, scost, sf) in enumerate(starts):
-            for enode, ecost, ef in ends:
-                c = scost + dist[si, enode] + ecost
-                if np.isfinite(c) and (best is None or c < best[0]):
-                    best = (c, si, enode, (sf, ef))
+        bound = best[0] if best is not None else math.inf
+        goal_isl = int(self.e_island[eb]) if self.e_island is not None else None
+        found = self._astar(starts, ends, b, sb.dist_m, avoid, goal_isl, bound)
+        if found is not None:
+            c, si, nodes, ef = found
+            best = (c, si, nodes, (starts[si][2], ef))
         if best is None:
             return {"fejl": "Ingen rute fundet mellem de to punkter"}
 
@@ -165,15 +249,7 @@ class Router:
             time_s = abs(sb.frac - sa.frac) * self.e_time[ea]
             length = abs(sb.frac - sa.frac) * self.e_len[ea]
         else:
-            si, enode, (sf, ef) = best[1], best[2], best[3]
-            snode = starts[si][0]
-            nodes = [enode]
-            while nodes[-1] != snode:
-                p = pred[si, nodes[-1]]
-                if p < 0:
-                    return {"fejl": "Intern fejl i rutesporing"}
-                nodes.append(int(p))
-            nodes.reverse()
+            nodes, (sf, ef) = best[2], best[3]
             path_nodes = nodes
             coords.extend(self._partial(ea, sa.frac, sf).tolist())
             time_s += abs(sf - sa.frac) * self.e_time[ea]
