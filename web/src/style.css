@@ -330,6 +330,7 @@ body.has-route #about { display: none; }
     box-shadow: 0 -6px 28px rgb(20 23 28 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
   }
+  #panel.sheet-compact .masthead { position: static; }
   #panel.sheet-animate { transition: height 180ms ease-out; }
   .masthead { flex: none; padding: 12px 16px; border-radius: 16px 16px 0 0; box-shadow: 0 1px 0 var(--line); }
   #result { scroll-margin-top: 88px; }
@@ -358,5 +359,11 @@ body.has-route #about { display: none; }
   .plate { width: 84px; height: 72px; }
   .plate-num { font-size: 32px; }
   .pick-hint { left: calc(16px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); transform: none; max-width: none; justify-content: space-between; top: calc(112px + env(safe-area-inset-top)); }
+  /* På korte skærme del pladsen under kortkontrollerne med bundarket. */
+  .opland-bar, .pick-hint {
+    max-height: max(0px, calc((100dvh - env(safe-area-inset-top) - 140px) / 2));
+    overflow-y: auto;
+  }
+  .opland-bar > * { flex-shrink: 0; }
   .opland-bar { left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); transform: none; max-width: none; } /* bottom sættes over bundarket i opland.ts */
 }

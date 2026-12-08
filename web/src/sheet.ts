@@ -4,7 +4,8 @@ const sizes: SheetSize[] = ["collapsed", "half", "full"];
 type Heights = Record<SheetSize, number>;
 
 export function sheetHeights(collapsed: number, viewport: number, reserve: number): Heights {
-  const full = Math.max(collapsed, viewport - reserve);
+  const full = Math.max(0, viewport - reserve);
+  collapsed = Math.min(collapsed, full);
   return { collapsed, half: Math.min(full, Math.max(collapsed, viewport / 2)), full };
 }
 
@@ -13,7 +14,10 @@ export function snapSheet(height: number, heights: Heights): SheetSize {
     Math.abs(heights[size] - height) < Math.abs(heights[best] - height) ? size : best);
 }
 
-export function nextSheet(size: SheetSize): SheetSize {
+export function nextSheet(size: SheetSize, heights?: Heights): SheetSize {
+  if (heights && (heights.half === heights.collapsed || heights.half === heights.full)) {
+    return size === "collapsed" ? "full" : "collapsed";
+  }
   return sizes[(sizes.indexOf(size) + 1) % sizes.length];
 }
 
@@ -45,23 +49,27 @@ export function setupSheet() {
     if (next !== "collapsed") lastOpen = next;
     panel.classList.toggle("sheet-animate", animate);
     if (mobile.matches) {
+      const stops = heights();
+      // På korte skærme skal også masthead kunne rulles væk.
+      panel.classList.toggle("sheet-compact", stops[next] < header.offsetHeight + 44);
       if (next === "collapsed" && body.contains(document.activeElement)) toggle.focus();
       body.hidden = next === "collapsed";
       if (body.hidden) panel.scrollTop = 0;
-      panel.style.setProperty("--sheet-height", `${heights()[next]}px`);
+      panel.style.setProperty("--sheet-height", `${stops[next]}px`);
     } else {
       body.hidden = false;
       panel.style.removeProperty("--sheet-height");
     }
     toggle.setAttribute("aria-expanded", String(next !== "collapsed"));
-    const label = { collapsed: "Vis", half: "Udvid", full: "Skjul" }[next];
+    const nextStop = nextSheet(next, mobile.matches ? heights() : undefined);
+    const label = { collapsed: "Skjul", half: "Vis", full: next === "collapsed" ? "Vis" : "Udvid" }[nextStop];
     toggle.querySelector("span")!.textContent = label;
-    toggle.setAttribute("aria-label", { collapsed: "Vis halvt bundark", half: "Vis helt bundark", full: "Skjul bundarket" }[next]);
+    toggle.setAttribute("aria-label", { collapsed: "Skjul bundarket", half: "Vis halvt bundark", full: "Vis helt bundark" }[nextStop]);
   }
 
   toggle.addEventListener("click", (e) => {
     if (suppressClick && e.detail !== 0) { suppressClick = false; return; }
-    apply(nextSheet(size), true);
+    apply(nextSheet(size, mobile.matches ? heights() : undefined), true);
   });
   toggle.addEventListener("pointerdown", (e) => {
     if (!mobile.matches || !e.isPrimary || e.button !== 0 || drag) return;
@@ -82,10 +90,13 @@ export function setupSheet() {
   function finish(e: PointerEvent, cancelled: boolean) {
     if (!drag || drag.id !== e.pointerId) return;
     const moved = drag.moved;
+    const up = e.clientY < drag.y;
     drag = null;
     if (moved) {
       suppressClick = true;
-      apply(cancelled ? size : snapSheet(panel.getBoundingClientRect().height, heights()), true);
+      const stops = heights();
+      const target = stops.full === stops.collapsed ? (up ? "full" : "collapsed") : snapSheet(panel.getBoundingClientRect().height, stops);
+      apply(cancelled ? size : target, true);
     }
   }
   toggle.addEventListener("pointerup", (e) => finish(e, false));

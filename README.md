@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Mobil (#33): træk bundarket mellem tre højder, med større trykflader og plads til skærmens kanter.
+- Mobil (#33): træk bundarket mellem tre højder, med større trykflader og plads til skærmens kanter; også på korte skærme kan panelet rulles.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).

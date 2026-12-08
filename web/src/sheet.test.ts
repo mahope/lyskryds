@@ -14,11 +14,21 @@ test("bundarket vælger nærmeste af tre højder", () => {
 test("højderne holder sig inden for korte skærme og reserveret kortplads", () => {
   const heights = sheetHeights(100, 300, 180);
   assert.deepEqual(heights, { collapsed: 100, half: 120, full: 120 });
-  assert.deepEqual(sheetHeights(100, 180, 132), { collapsed: 100, half: 100, full: 100 });
+  assert.deepEqual(sheetHeights(100, 180, 132), { collapsed: 48, half: 48, full: 48 });
 });
 
 test("knappen kan nå alle tre højder og tilbage igen", () => {
   assert.equal(nextSheet("collapsed"), "half");
   assert.equal(nextSheet("half"), "full");
   assert.equal(nextSheet("full"), "collapsed");
+});
+
+test("bundarket overskrider ikke kortpladsen når masthead er højere end pladsen", () => {
+  assert.deepEqual(sheetHeights(90, 280, 214), { collapsed: 66, half: 66, full: 66 });
+});
+
+test("knappen springer det halve stop over når der ikke er plads", () => {
+  const heights = sheetHeights(90, 280, 214);
+  assert.equal(nextSheet("collapsed", heights), "full");
+  assert.equal(nextSheet("full", heights), "collapsed");
 });
