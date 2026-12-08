@@ -74,6 +74,10 @@ def load_data() -> None:
         ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
     TILES = IslandTiles(ROUTER) if ROUTER is not None else None
     _tile_cached.cache_clear()
+    if TILES is not None and WARM_TILES:
+        # oversigten (et par sekunder for hele landet) er det første, alle besøgende
+        # henter: lav den før health melder klar, så de ikke laver den samtidig
+        _tile_cached(None, 0, 0).variant("gzip")
     files = {}
     for name in DATA_FILES:
         path = DATA_DIR / name
@@ -101,6 +105,10 @@ def _brotli_data(files: dict) -> None:
         keys = [(None, 0, 0)] + [(z, x, y) for z in warm for (x, y) in TILES.by_tile[z]]
         for key in keys:
             _tile_cached(*key).variant("br")
+        # første indsigt-kald læser postdistrikterne for alle adresser og holder imens
+        # adresseindeksets lås; det sker her i stedet for midt i en søgning
+        if ROUTER is not None and ADDR is not None:
+            _indsigt_cached()
     for enc, _ in files.values():
         enc.variant("br")
 
@@ -254,16 +262,23 @@ def _tile_cached(z: int | None, x: int, y: int) -> Encoded:
                    "application/geo+json", br_quality=BR_STATIC)
 
 
+EMPTY_TILE = Encoded(b'{"type":"FeatureCollection","features":[]}', "application/geo+json")
+
+
 def _tile_response(request: Request, z: int | None, x: int = 0, y: int = 0):
     if TILES is None:
         raise HTTPException(503, "Ø-data mangler")
+    # fliser uden veje (havet, udlandet) er ens og må ikke fylde LRU-cachen, så en
+    # crawler ikke kan skubbe oversigten og de forvarmede fliser ud
+    if z is not None and (x, y) not in TILES.by_tile[z]:
+        return respond(request, EMPTY_TILE, {"Cache-Control": "public, max-age=3600"})
     # brotli (kvalitet 11) laves i baggrunden; indtil da gzip
     return respond(request, _tile_cached(z, x, y), {"Cache-Control": "public, max-age=3600"}, lazy_br=False)
 
 
 @app.get("/api/oer/oversigt")
 def oer_oversigt(request: Request):
-    """Alle øer, forenklet til kortzoom under 9 (#4)."""
+    """Alle øer, forenklet til kortzoom under 8 (#4)."""
     return _tile_response(request, None)
 
 
@@ -278,7 +293,7 @@ def oer_indeks():
 
 @app.get("/api/oer/{z}/{x}/{y}")
 def oer_flise(request: Request, z: int, x: int, y: int):
-    """Øernes linjer i én web-mercator-flise (#8): z=9 let forenklet, z=11 fuld detalje."""
+    """Øernes linjer i én web-mercator-flise (#8): z=9 og z=10 forenklet, z=11 fuld detalje."""
     if z not in TILE_ZOOMS:
         raise HTTPException(400, f"z skal være en af {', '.join(map(str, sorted(TILE_ZOOMS)))}")
     if not (0 <= x < 2 ** z and 0 <= y < 2 ** z):

@@ -104,6 +104,9 @@ def test_endpoints(client):
     assert r.json()["features"]
     assert client.get(f"/api/oer/11/{x}/{y}", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
     assert client.get("/api/oer/oversigt").json()["type"] == "FeatureCollection"
-    assert client.get("/api/oer/11/0/0").json()["features"] == []  # flise uden indhold
+    before = main._tile_cached.cache_info().currsize
+    for x in range(5):  # fliser uden indhold: tomme svar, der ikke fylder cachen
+        assert client.get(f"/api/oer/11/{x}/0").json()["features"] == []
+    assert main._tile_cached.cache_info().currsize == before
     assert client.get("/api/oer/12/1/1").status_code == 400
     assert client.get("/api/oer/9/600/1").status_code == 400

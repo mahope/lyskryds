@@ -166,12 +166,14 @@ Endpoints:
   `indeks` giver `{km, niveauer, fliser}`: km vej pr. ø-id (stumperne, id -1, er ikke én
   ø og er ikke med), niveauerne som `[laveste kortzoom, flise-zoom]` (null = oversigten),
   som kortet vælger ud fra, og fliserne med indhold. Laget bygges direkte fra
-  routing-grafen (#22); hver kant er én linje med sin ø. Med brotli fylder oversigten ca. 230 KB (mod 604 KB
-  for hele `islands.geojson`), og et udsnit på zoom 12 i Odense er 4 fliser på
-  tilsammen ca. 200 KB (tal fra Fyn). De forenklede niveauer forvarmes efter opstart
-  (`WARM_TILES=0` slår det fra); fliserne i fuld detalje laves ved første kald og caches
+  routing-grafen (#22); hver kant er én linje med sin ø. For hele landet fylder oversigten
+  ca. 0,5 MB med brotli, og et udsnit på zoom 9 over København er 6-8 fliser på z9.
+  Oversigten laves, før `/api/health` melder klar, og de forenklede fliser forvarmes lige
+  efter opstart (`WARM_TILES=0` slår begge dele fra). Fliserne i fuld detalje laves ved
+  første kald og caches. Tomme fliser (hav, udland) svarer med en tom samling uden at
+  fylde cachen.
 - `GET /data/signals.geojson` (også `HEAD`): lyskrydsene, som hentes hele.
-  `islands.geojson` findes ikke længere (#22): ø-laget kommer fra `/api/oer`
+  `islands.geojson` findes ikke længere (#22): ø-laget kommer fra `/api/oer`.
 - `GET /api/docs`: OpenAPI-dokumentation
 
 Komprimering: `/api/rute`, `/api/oer/*` og `/data/*` sendes med brotli, når klienten accepterer

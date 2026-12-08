@@ -56,7 +56,8 @@ class Router:
         self.v_island = np.full(self.nv, -1, dtype=np.int32)
         if self.e_island is not None:
             has = self.e_island >= 0
-            self.island_km = np.bincount(self.e_island[has], weights=self.e_len[has]) / 1000
+            self.island_km = (d["i_km"].astype(np.float64) if "i_km" in d.files
+                              else np.bincount(self.e_island[has], weights=self.e_len[has]) / 1000)
             for end in (self.e_u, self.e_v):
                 ok = has & ~self.v_signal[end].astype(bool)
                 self.v_island[end[ok]] = self.e_island[ok]

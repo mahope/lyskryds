@@ -1,6 +1,7 @@
 """Ø-laget i fliser med zoom-afhængig forenkling (#4, #8).
 
-islands.geojson (3,6 MB, 52.000 linjer) hentes ikke længere i ét hug. Kortet henter:
+Laget bygges direkte fra routing-grafen (én linje pr. kant) og hentes ikke i ét hug
+(for hele Danmark er det 569.000 linjer). Kortet henter:
 
 - en forenklet oversigt over hele regionen, når man er zoomet langt ud,
 - fliser (web-mercator z/x/y) på mellemzoom med let forenkling,
@@ -9,8 +10,8 @@ islands.geojson (3,6 MB, 52.000 linjer) hentes ikke længere i ét hug. Kortet h
 En linje ligger i alle fliser, dens udstrækning berører, og klippes ved flisekanten, så
 kortet kun skal hente de fliser, udsnittet dækker, og intet tegnes to gange (det ville
 ses, når en rute dæmper øerne). Forenklingen er Douglas-Peucker med en tolerance på en
-halv pixel ved det højeste zoom, niveauet bruges til, og linjer kortere end tolerancen
-udelades (de ville fylde under en pixel). Forenklingen sker på hele linjen før
+halv pixel i 256-px-fliser ved niveauets max_zoom (det er en hel pixel på MapLibres kort,
+der regner zoom i 512-px-fliser), og linjer kortere end tolerancen udelades. Forenklingen sker på hele linjen før
 klipningen, så stykkerne i to nabofliser mødes præcis i kanten.
 """
 
@@ -30,15 +31,16 @@ class Level:
     name: str
     tile_z: int | None  # None = oversigt over hele regionen
     min_zoom: float     # laveste kortzoom, niveauet bruges fra
-    max_zoom: float     # kortzoom, tolerancen er ½ pixel ved; inf = ingen forenkling
+    max_zoom: float     # zoom, tolerancen regnes ved (se modulets docstring); inf = ingen forenkling
     decimals: int
 
 
 # Kortet vælger niveau efter zoom ud fra "niveauer" i /api/oer/indeks: under zoom 8 en
 # oversigt over hele landet, 8-10 fliser på z9, 10-12 på z10, fra 12 fuld detalje på z11.
-# De to grove niveauer forenkles til ½ pixel en halv til en hel zoom under deres øvre
-# grænse (op til 1 pixel ved grænsen): for hele Danmark fylder oversigten så ca. 0,5 MB
-# med brotli i stedet for 1,3 MB, og den tungeste z9-flise (København) ca. 0,3 MB.
+# De to grove niveauer forenkles ud fra en zoom en halv til en hel under deres øvre
+# grænse, så de ved grænsen er op til ca. 2 pixel grove på kortet: for hele Danmark fylder
+# oversigten så ca. 0,5 MB med brotli i stedet for 1,3 MB, og den tungeste z9-flise
+# (København) ca. 0,3 MB.
 LEVELS = {
     "oversigt": Level("oversigt", None, 0.0, 7.0, 3),
     "fjern": Level("fjern", 9, 8.0, 9.5, 4),
