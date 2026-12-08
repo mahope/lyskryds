@@ -34,6 +34,9 @@ To ting:
 - Klik på kortet: nålen i et adressefelt sætter Fra eller Til ved et klik på
   kortet. Klikket snappes til nærmeste vej og navngives efter nærmeste adresse;
   efter Fra spørges der straks efter Til, og ruten beregnes. Esc annullerer.
+- GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
+  (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
+  åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
 
 ### Rute-eksempler, Fyn
 
@@ -99,7 +102,8 @@ Miljøvariabler:
 Endpoints:
 - `GET /api/health`: `503` mens grafen loades og routeren varmes op ved opstart, `200`
   når den er klar (første rute er derfor lige så hurtig som de efterfølgende;
-  Docker-HEALTHCHECK følger den)
+  Docker-HEALTHCHECK følger den). Svaret har `build`: et kort fingeraftryk af
+  API-koden, frontendens index.html og dataene, så et deploy kan bekræftes live
 - `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
 - `GET /api/punkt?p=lon,lat`: nærmeste punkt på vejnettet til et klik: `{lon, lat, vej_m,
@@ -120,7 +124,8 @@ opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øe
 fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.
 kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
 
-Tests: `uv run pytest`. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
+Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
+`node --test`). Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 

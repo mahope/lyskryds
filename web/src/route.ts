@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
 import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
+import { gpxFilename, routeGpx } from "./gpx";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -461,7 +462,8 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
 
     result.innerHTML = verdictHtml(u) + routesHtml(u, n, same) + noteHtml(u, n, same) +
       `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
-      `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button></div>`;
+      `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
+      `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>`;
     result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
@@ -480,6 +482,8 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
       fields.fra.set(null);
       fields.til.set(null);
       fields.fra.input.focus();
+    } else if (btn.dataset.act === "gpx" && last) {
+      downloadGpx(last.d.uden_lyskryds, last.a, last.b);
     } else if (btn.dataset.act === "share") {
       navigator.clipboard?.writeText(location.href).then(
         () => (btn.textContent = "Link kopieret"),
@@ -519,6 +523,28 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
   if (fa) fields.fra.set(fa);
   if (ta) fields.til.set(ta);
   if (fa && ta) void calc();
+}
+
+function downloadGpx(u: Route, a: Addr, b: Addr): void {
+  const what = u.lyskryds === 0 ? "uden lyskryds" : `med ${plural(u.lyskryds, "lyskryds", "lyskryds")}`;
+  const gpx = routeGpx({
+    name: `${a.tekst} til ${b.tekst} (${what})`,
+    desc: `Ruten ${what}: ${fmtTime(u.tid_s)}, ${fmtDist(u.distance_m)}.`,
+    link: location.href,
+    coords: u.geometri.coordinates,
+    fra: { lon: a.lon, lat: a.lat, name: a.tekst },
+    til: { lon: b.lon, lat: b.lat, name: b.tekst },
+    signals: u.lyskryds_kryds ?? u.lyskryds_punkter,
+  });
+  const url = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = gpxFilename(a.tekst, b.tekst);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // iOS Safari læser blobben først, når download-arket vises, så frigiv den sent
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function verdictHtml(u: Route): string {
