@@ -42,6 +42,9 @@ To ting:
   30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
   undtagen den store ø). Ensretning tæller med, så
   oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
+- Indsigt-side (`/indsigt.html`, link under "Fyn i tal"): nøgletal, de postdistrikter
+  der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
+  lyskryds-fri øer og en tabel over alle distrikter.
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
@@ -132,6 +135,13 @@ Endpoints:
   distance_m, lyskryds}` for vejen til den nærmeste større ø hhv. den store ø, valgt med
   færrest lyskryds og derefter kortest tid (null på den store ø, på stumper og uden
   vejforbindelse, fx Ærø). Svarene caches som ruterne
+- `GET /api/indsigt`: tal til indsigt-siden: nøgletal fra `stats.json`, `distrikter` (pr.
+  postdistrikt med mindst 25 km vej: `km`, `lyskryds`, `lyskryds_pr_100km`, `oer`,
+  `fragmentering`, `andel_stor_oe`) og `top_oer` (de ti største øer med de distrikter, de
+  mest ligger i). En vej hører til postdistriktet for den nærmeste adresse til kantens
+  midte, et lyskryds (klynge) til distriktet for sin første signalnode. Fragmentering er
+  den andel af distriktets vej, der ikke ligger på distriktets største ø. Beregnes ved
+  første kald (ca. 0,4 s) og caches
 - `GET /api/opland?p=lon,lat&min=10`: oplandet uden lyskryds som GeoJSON-Feature med en
   `MultiLineString` og `{minutter, km, kanter, oe, snap_m}`. `min` er 5, 10, 20 eller 30;
   udeladt giver hele øen, men kun for øer op til 2.000 km vej (ellers `422`). Dijkstra

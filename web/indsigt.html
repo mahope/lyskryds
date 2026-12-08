@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Fyn i tal: lyskryds og lyskryds-fri øer | Lyskryds</title>
+    <meta name="description" content="Hvilke postdistrikter på Fyn er mest opdelt af lyskryds, hvor tæt ligger lyskrydsene, og hvilke er de største lyskryds-fri øer af veje." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='1' width='14' height='30' rx='5' fill='%2314171c'/><circle cx='16' cy='8.5' r='3.6' fill='%23434a55'/><circle cx='16' cy='16' r='3.6' fill='%23434a55'/><circle cx='16' cy='23.5' r='3.6' fill='%2322c07a'/></svg>" />
+  </head>
+  <body>
+    <main class="page">
+      <p class="back"><a href="/">← Til kortet</a></p>
+      <h1>Fyn i tal</h1>
+      <p class="lead">
+        Et lyskryds deler vejnettet. Her er, hvor meget det betyder i hvert postdistrikt, og
+        hvilke dele af vejnettet man kan køre rundt i uden at holde for rødt.
+      </p>
+
+      <dl id="key" class="key" aria-busy="true"><div><dt>Henter tal…</dt><dd></dd></div></dl>
+
+      <section aria-labelledby="frag-h">
+        <h2 id="frag-h">Mest opdelt af lyskryds</h2>
+        <p class="note">
+          Andelen af distriktets veje, der ikke hænger sammen med dets største lyskryds-fri ø.
+          Høj andel betyder, at man ofte må gennem et lyskryds for at komme rundt i distriktet.
+        </p>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="frag-h"><table id="frag" aria-labelledby="frag-h"></table></div>
+      </section>
+
+      <section aria-labelledby="taet-h">
+        <h2 id="taet-h">Flest lyskryds pr. vej</h2>
+        <p class="note">Lyskryds pr. 100 km vej i distriktet.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="taet-h"><table id="taet" aria-labelledby="taet-h"></table></div>
+      </section>
+
+      <section aria-labelledby="oer-h">
+        <h2 id="oer-h">De største lyskryds-fri øer</h2>
+        <p class="note">Sammenhængende vejnet uden et eneste lyskryds, med de distrikter de mest ligger i.</p>
+        <ol id="oer" class="islands"></ol>
+      </section>
+
+      <section aria-labelledby="alle-h">
+        <details class="all">
+          <summary><h2 id="alle-h">Alle postdistrikter</h2></summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="alle-h"><table id="alle" aria-labelledby="alle-h"></table></div>
+        </details>
+      </section>
+
+      <p id="method" class="note method"></p>
+      <p id="fejl" class="error" role="alert" hidden>Tallene kunne ikke hentes lige nu. Prøv at genindlæse siden.</p>
+    </main>
+    <script type="module" src="/src/indsigt.ts"></script>
+  </body>
+</html>

@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api.compress import BR_STATIC, Encoded, respond
 from api.geocode import AddressIndex
+from api.insight import compute as compute_insight
 from api.routing import Router
 from api.tiles import TILE_ZOOMS, IslandTiles
 
@@ -45,11 +46,11 @@ MAX_SNAP_M = 3000  # længere fra vejnettet end det ligger punktet uden for regi
 
 
 def build_fingerprint() -> str:
-    """Kort hash af API-koden, frontendens index.html (peger på hashede assets) og dataenes
+    """Kort hash af API-koden, frontendens html-sider (peger på hashede assets) og dataenes
     statistik. Ændres ved ethvert deploy med nyt indhold, så et live-tjek kan se, at den
     nye version kører, og ikke kun at en version kører."""
     h = hashlib.blake2b(digest_size=6)
-    for path in [*sorted((ROOT / "api").glob("*.py")), STATIC_DIR / "index.html", DATA_DIR / "stats.json"]:
+    for path in [*sorted((ROOT / "api").glob("*.py")), *sorted(STATIC_DIR.glob("*.html")), DATA_DIR / "stats.json"]:
         if path.exists():
             h.update(path.name.encode() + b"\0" + path.read_bytes())
     return h.hexdigest()
@@ -83,6 +84,7 @@ def load_data() -> None:
     DATA_CACHE.clear(); DATA_CACHE.update(files)
     _route_cached.cache_clear()
     _oe_cached.cache_clear()
+    _indsigt_cached.cache_clear()
     _opland_cached.cache_clear()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
@@ -281,6 +283,21 @@ def oer_flise(request: Request, z: int, x: int, y: int):
     if not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise HTTPException(400, "x/y uden for flisenettet")
     return _tile_response(request, z, x, y)
+
+
+@lru_cache(maxsize=1)
+def _indsigt_cached() -> Encoded:
+    body = compute_insight(ROUTER, ADDR, STATS)
+    return Encoded(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "application/json",
+                   br_quality=BR_STATIC)  # beregnes én gang
+
+
+@app.get("/api/indsigt")
+def indsigt(request: Request):
+    """Tal til indsigt-siden (#20): fragmentering pr. postdistrikt og de største øer."""
+    if ROUTER is None or ADDR is None:
+        raise HTTPException(503, "Data mangler")
+    return respond(request, _indsigt_cached(), {"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/health")
