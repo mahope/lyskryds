@@ -100,3 +100,23 @@ def test_api_undgaa():
     assert r1["normal"]["tid_s"] > r0["normal"]["tid_s"]
     assert r1["normal"]["vejvisning"]
     assert c.get(f"/api/rute?{q}&undgaa=bro").status_code == 400
+
+
+def test_undgaa_motorvej_snapper_ikke_til_motorvejen(router):
+    # punktet ligger tættest på E20; med "undgå motorvej" skal start og mål på en anden vej
+    ved_e20 = (10.4706, 55.3524)
+    mw = router.motorway_mask()
+    assert mw[router.snap(*ved_e20).edge]
+    s = router.snap(*ved_e20, exclude=mw)
+    assert not mw[s.edge] and s.dist_m < 2000
+    r = router.route(ved_e20, NYBORG, avoid=False, no_motorway=True)
+    assert "fejl" not in r
+    r = router.route(NYBORG, ved_e20, avoid=True, no_motorway=True)
+    assert "fejl" not in r
+
+
+def test_kort_foerste_trin_laegges_ind_i_det_naeste():
+    stub = line([10.0, 55.0], [10.0001, 55.0])
+    north = line([10.0001, 55.0], [10.0001, 55.002])
+    steps = directions([(1, 6, stub), (0, 222, north)], NAMES, COS)
+    assert steps == [{"tekst": "Kør ad Vestergade", "navn": "Vestergade", "m": 228}]

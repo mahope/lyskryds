@@ -553,7 +553,7 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
   avoidMw.checked = p.get("undgaa") === "motorvej";
   // skift beregner ruten igen, hvis der allerede er en
   avoidMw.addEventListener("change", () => {
-    if (last) void calc();
+    if (last || busy) void calc(); // under en beregning fanger "again" skiftet
   });
   if (fa) fields.fra.set(fa);
   if (ta) fields.til.set(ta);

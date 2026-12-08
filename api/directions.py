@@ -10,8 +10,9 @@ import math
 import numpy as np
 
 UNNAMED = "vej uden navn"
-LOOKAHEAD_M = 30.0
-SHORT_M = 50.0  # kortere mellemstykker mellem to stykker af samme vej er ikke et trin  # kursen måles over de første/sidste ca. 30 m af et trin
+LOOKAHEAD_M = 30.0  # kursen måles over de første/sidste ca. 30 m af et trin
+SHORT_M = 50.0  # kortere mellemstykker mellem to stykker af samme vej er ikke et trin
+FIRST_MIN_M = 15.0  # et kortere første trin (snappet til en sidevej) lægges ind i det næste
 
 
 def _bearing(p: np.ndarray, q: np.ndarray, coslat: float) -> float:
@@ -81,6 +82,10 @@ def directions(pieces: list[tuple[int, float, np.ndarray]], names, coslat: float
             del steps[i:i + 2]
         else:
             i += 1
+    if len(steps) > 1 and steps[0][1] < FIRST_MIN_M:
+        first = steps.pop(0)
+        steps[0][1] += first[1]
+        steps[0][2] = first[2] + steps[0][2]
     out = []
     prev_end = None
     for i, (nid, length, parts) in enumerate(steps):

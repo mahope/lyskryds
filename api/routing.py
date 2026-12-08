@@ -113,6 +113,7 @@ class Router:
         self._no_mw: dict[bool, csr_matrix] = {}
         self._no_mw_lock = threading.Lock()
         self._a_w_no_mw: dict[bool, array] = {}
+        self._mw_mask: np.ndarray | None = None
         # samme graf til A* som kompakte array-arrays (hurtig indeksering fra Python uden en
         # Python-float pr. bue): fælles struktur, vægte med og uden lyskrydsstraf
         assert (self.g_signal.indptr == self.g_time.indptr).all()
@@ -286,15 +287,22 @@ class Router:
         p = self._partial(s.edge, s.frac, s.frac)[0]
         return float(p[0]), float(p[1]), s
 
-    def snap(self, lon: float, lat: float) -> Snap:
+    def snap(self, lon: float, lat: float, exclude: np.ndarray | None = None) -> Snap:
+        """Nærmeste punkt på en kant; exclude er en maske over kanter, der ikke må vælges
+        (fx motorvejene, når ruten skal undgå dem, så den ikke starter på en motorvej)."""
         p = self._xy([lon], [lat])[0]
         # Nærmeste indekspunkt ligger d0 væk, så den nærmeste vej er højst d0 væk, og et
         # af dens indekspunkter ligger højst SNAP_SPACING_M / 2 længere ude. Alle kanter
         # med et punkt inden for den radius er derfor kandidater, og resultatet er eksakt.
-        d0, _ = self.tree.query(p)
+        if exclude is None:
+            d0, _ = self.tree.query(p)
+        else:
+            d0 = self._nearest_allowed(p, exclude)
         idxs = self.tree.query_ball_point(p, d0 + SNAP_SPACING_M / 2 + 1e-6)
         best = None
         for e in {int(self.pt_edge[i]) for i in idxs}:
+            if exclude is not None and exclude[e]:
+                continue
             xy = self._xy(*self.edge_coords(e).T)
             a, b = xy[:-1], xy[1:]
             ab = b - a
@@ -309,6 +317,19 @@ class Router:
             if best is None or dist[k] < best.dist_m:
                 best = Snap(e, frac, float(dist[k]))
         return best
+
+    def _nearest_allowed(self, p: np.ndarray, exclude: np.ndarray) -> float:
+        """Afstanden til det nærmeste indekspunkt på en kant, der ikke er udelukket."""
+        k = 16
+        while True:
+            k = min(k, len(self.pt_edge))
+            d, i = self.tree.query(p, k=k)
+            ok = ~exclude[self.pt_edge[np.atleast_1d(i)]]
+            if ok.any():
+                return float(np.atleast_1d(d)[np.argmax(ok)])
+            if k == len(self.pt_edge):
+                return float(np.atleast_1d(d)[0])  # alt er udelukket: tag det nærmeste
+            k *= 8
 
     def _partial(self, e: int, f0: float, f1: float) -> np.ndarray:
         """Geometri langs kant e fra andel f0 til f1 (f0 > f1 = baglæns)."""
@@ -335,6 +356,13 @@ class Router:
         codes = [i for i, h in enumerate(self.hw_names) if h in MOTORWAY]
         return np.isin(self.e_hw, codes)
 
+    def motorway_mask(self) -> np.ndarray:
+        """motorway_edges(), beregnet én gang."""
+        m = self._mw_mask
+        if m is None:
+            m = self._mw_mask = self.motorway_edges()
+        return m
+
     def _graph(self, avoid: bool, no_motorway: bool) -> csr_matrix:
         if not no_motorway:
             return self.g_signal if avoid else self.g_time
@@ -342,7 +370,7 @@ class Router:
             g = self._no_mw.get(avoid)
             if g is None:
                 src, dst, t, sig = self._arcs
-                keep = ~self.motorway_edges()[self.arc_eid]
+                keep = ~self.motorway_mask()[self.arc_eid]
                 w = (t + BIG * sig) if avoid else t
                 g = csr_matrix((w[keep], (src[keep], dst[keep])), shape=(self.nv, self.nv))
                 self._no_mw[avoid] = g
@@ -357,7 +385,7 @@ class Router:
             w = self._a_w_no_mw.get(avoid)
             if w is None:
                 data = np.array(self._a_w[avoid], dtype=np.float64)
-                data[self.motorway_edges()[self.arc_eid]] = math.inf
+                data[self.motorway_mask()[self.arc_eid]] = math.inf
                 w = self._a_w_no_mw[avoid] = _arr("d", data)
             return w
 
@@ -440,7 +468,8 @@ class Router:
 
     def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True,
               no_motorway: bool = False) -> dict:
-        sa, sb = self.snap(*a), self.snap(*b)
+        exclude = self.motorway_mask() if no_motorway else None
+        sa, sb = self.snap(*a, exclude=exclude), self.snap(*b, exclude=exclude)
         graph = self._graph(avoid, no_motorway)
         ea, eb = sa.edge, sb.edge
         # startender: (knude, startomkostning, andel vi kører til)
