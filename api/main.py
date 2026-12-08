@@ -46,14 +46,19 @@ def load_data() -> None:
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
 
 
+def _log_load_fejl(task: asyncio.Task) -> None:
+    if not task.cancelled() and task.exception() is not None:
+        log.error("Load af data fejlede; health forbliver 503", exc_info=task.exception())
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Loades i en tråd, så event-loopen kan svare (health = 503) imens.
     task = asyncio.create_task(asyncio.to_thread(load_data))
-    try:
-        yield
-    finally:
-        await task
+    task.add_done_callback(_log_load_fejl)
+    yield
+    # Tråden kan ikke afbrydes, men vi venter ikke på den ved nedlukning.
+    task.cancel()
 
 
 app = FastAPI(title="Lyskryds", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)

@@ -33,10 +33,28 @@ def test_health_roed_indtil_data_er_loadet(monkeypatch):
     assert main.ROUTER is not None
 
 
-def test_foerste_rute_efter_load_virker():
-    if not main.READY:
-        main.load_data()
-    r = main.ROUTER
-    a = (float(r.v_lon[0]), float(r.v_lat[0]))
-    b = (float(r.v_lon[r.nv // 2]), float(r.v_lat[r.nv // 2]))
-    assert "fejl" not in r.route(a, b, avoid=True)
+def test_load_data_varmer_routeren_op(monkeypatch):
+    kald = []
+    rigtig = main.Router.warmup
+    monkeypatch.setattr(main.Router, "warmup", lambda self: (kald.append(1), rigtig(self)))
+    main.load_data()
+    assert kald == [1]
+    assert main.READY
+
+
+def test_load_fejl_logges_og_health_forbliver_roed(monkeypatch, caplog):
+    def fejl():
+        raise RuntimeError("korrupt graf")
+
+    monkeypatch.setattr(main, "load_data", fejl)
+    monkeypatch.setattr(main, "READY", False)
+
+    async def forloeb():
+        async with main.lifespan(main.app):
+            await asyncio.sleep(0.3)
+            return main.health()
+
+    with caplog.at_level("ERROR", logger="lyskryds"):
+        svar = asyncio.run(forloeb())
+    assert svar.status_code == 503
+    assert any(r.exc_info and "korrupt graf" in str(r.exc_info[1]) for r in caplog.records)
