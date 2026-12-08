@@ -1,5 +1,6 @@
 """/api/indsigt: fragmentering pr. postdistrikt og de største øer (#20)."""
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,3 +42,14 @@ def test_top_oer(data):
     assert [o["oe"] for o in top] == list(range(10))
     assert top[0]["km"] == pytest.approx(main.STATS["stoerste_oe_km"], abs=0.1)
     assert any("Rudkøbing" in d for d in top[1]["distrikter"])  # Langeland
+
+
+def test_distriktskoordinater(data):
+    for row in data["distrikter"]:
+        lon, lat = row["lon"], row["lat"]
+        assert 9 < lon < 12 and 54 < lat < 56
+    rows = data["distrikter"]
+    labels = main.ADDR.districts(np.array([r["lon"] for r in rows]), np.array([r["lat"] for r in rows]))
+    assert labels == [r["navn"] for r in rows]
+    odense = next(r for r in data["distrikter"] if r["navn"] == "5000 Odense C")
+    assert 10.3 < odense["lon"] < 10.5 and 55.3 < odense["lat"] < 55.5

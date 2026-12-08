@@ -51,6 +51,8 @@ To ting:
 - Indsigt-side (`/indsigt.html`, link under "Danmark i tal"): nøgletal, de postdistrikter
   der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
   lyskryds-fri øer og en tabel over alle distrikter.
+- Indsigt (#32): sortérbare tabeller, postdistriktfilter, top 15-diagram og kortlinks
+  til et repræsentativt vejpunkt i hvert distrikt.
 - Vejvisning (#15): under resultatet kan "Vejvisning" foldes ud til en nummereret liste
   over ruten med færrest lyskryds: vejnavn, retning ved hvert skift ("Drej til højre ad
   …", "Hold til venstre ad …", "Fortsæt ad …") og afstand. Retningen beregnes ud fra

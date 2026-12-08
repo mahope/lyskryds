@@ -32,7 +32,11 @@ def compute(router: Router, addr: AddressIndex, stats: dict | None) -> dict:
     km = defaultdict(float)
     by_island: dict[str, Counter] = defaultdict(Counter)
     island_dist: dict[int, Counter] = defaultdict(Counter)
-    for d, k, isl in zip(e_dist, e_km.tolist(), e_isl.tolist()):
+    # Midtpunktet på distriktets længste vejkant ligger på en vej i distriktet.
+    representative: dict[str, tuple[float, int]] = {}
+    for i, (d, k, isl) in enumerate(zip(e_dist, e_km.tolist(), e_isl.tolist())):
+        if d not in representative or k > representative[d][0]:
+            representative[d] = (k, i)
         km[d] += k
         by_island[d][isl] += k
         if isl >= 0:
@@ -54,7 +58,10 @@ def compute(router: Router, addr: AddressIndex, stats: dict | None) -> dict:
         largest = max((k for i, k in isl.items() if i >= 0), default=0.0)
         n_isl = sum(1 for i, k in isl.items() if i >= 0 and k >= 0.1)
         n_sig = sig_dist.get(d, 0)
+        _, edge = representative[d]
         distrikter.append({
+            "lon": round(float(mid_lon[edge]), 5),
+            "lat": round(float(mid_lat[edge]), 5),
             "navn": d,
             "km": round(total, 1),
             "lyskryds": n_sig,
