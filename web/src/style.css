@@ -85,6 +85,18 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .pick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .pick[aria-pressed="true"] { color: #fff; background: var(--go); }
 .pick[aria-pressed="true"] svg { stroke: #fff; }
+.position-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 0 8px; border: 0; border-radius: 8px; background: transparent;
+  cursor: pointer; color: var(--go); font-size: 14px; font-weight: 700;
+}
+.position-btn:hover { background: var(--wash); }
+.position-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.position-btn[aria-busy="true"] { cursor: progress; }
+.position-btn[aria-busy="true"] svg { display: none; }
+.position-btn[aria-busy="true"] .spinner {
+  display: inline-block; width: 20px; height: 20px; border-color: var(--line); border-top-color: var(--go);
+}
 .pick-hint {
   position: fixed; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%);
   max-width: calc(100vw - 32px); padding: 6px 6px 6px 16px; border-radius: 24px;
