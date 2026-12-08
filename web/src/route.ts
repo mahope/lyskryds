@@ -3,6 +3,7 @@ import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plura
 import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
 import { directionsHtml, type Step } from "./directions";
+import { routeRequest, RouteError } from "./network";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -462,20 +463,18 @@ export function setupRoute(
     }, 200);
     try {
       const mw = avoidMw.checked ? "&undgaa=motorvej" : "";
-      const r = await fetch(`/api/rute?fra=${a.lon},${a.lat}&til=${b.lon},${b.lat}${mw}`);
-      if (!r.ok) {
-        const err = await r.json().catch(() => ({}));
-        throw new Error(typeof err.detail === "string" ? err.detail : "Serveren kunne ikke beregne ruten.");
-      }
-      const d: RouteResponse = await r.json();
+      const d = await routeRequest<RouteResponse>(`/api/rute?fra=${a.lon},${a.lat}&til=${b.lon},${b.lat}${mw}`);
       window.clearTimeout(slow);
       show(d, a, b);
     } catch (e) {
       window.clearTimeout(slow);
-      const msg = (e as Error).message;
-      result.innerHTML = `<p class="alert" role="alert"><strong>Ingen rute fundet</strong>${esc(
-        msg === "Failed to fetch" ? "Der er ingen forbindelse til serveren. Prøv igen om lidt." : msg,
-      )}</p>`;
+      if (last) clear(); // vis ikke en gammel rute som resultat af en fejlet beregning
+      const noRoute = e instanceof RouteError && e.kind === "no-route";
+      const retry = !(e instanceof RouteError) || ["server", "timeout", "connection"].includes(e.kind);
+      const msg = e instanceof RouteError ? e.message : "Ruten kunne ikke vises. Prøv igen.";
+      result.innerHTML = `<p class="alert" role="alert"><strong>${noRoute ? "Ingen rute fundet" : "Ruten kunne ikke beregnes"}</strong>${esc(msg)}</p>` +
+        (retry ? '<button type="button" class="btn-secondary retry-route" data-act="retry">Prøv igen</button>' : "");
+      result.scrollIntoView({ block: "nearest", behavior: "auto" });
     } finally {
       busy = false;
       go.removeAttribute("aria-busy");
@@ -534,6 +533,9 @@ export function setupRoute(
       btn.setAttribute("aria-pressed", String(on));
       btn.querySelector(".r-vis")!.textContent = on ? "Vises" : "Skjult";
       setVisible(k, on);
+    } else if (btn.dataset.act === "retry") {
+      go.focus();
+      void calc();
     } else if (btn.dataset.act === "new") {
       clear();
       fields.fra.set(null);

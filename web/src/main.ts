@@ -6,6 +6,7 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
+import { waitForHealth } from "./network";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -16,6 +17,17 @@ import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from
 const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4", "#8a5a2b", "#3d8f86"];
 const BIG_ISLAND = "#7d93b0";
 const STUB = "#a3a9b2";
+
+const offline = document.getElementById("offline-status")!;
+const warming = document.getElementById("warming-status")!;
+const syncOffline = () => { offline.textContent = navigator.onLine ? "" : "Du er offline"; };
+window.addEventListener("online", syncOffline);
+window.addEventListener("offline", syncOffline);
+syncOffline();
+
+const ready = waitForHealth(() => {
+  warming.textContent = "Kortet varmer op …";
+}).then(() => { warming.textContent = ""; });
 
 const map = new maplibregl.Map({
   container: "map",
@@ -62,6 +74,7 @@ const isBig = ["==", ["get", "id"], 0];
 const isStub = ["==", ["get", "id"], -1];
 
 map.on("load", async () => {
+  await ready;
   map.addSource("islands", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("signals", { type: "geojson", data: "/data/signals.geojson" });
 
@@ -164,6 +177,7 @@ map.on("load", async () => {
     for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
+  document.getElementById("route-form")!.inert = false;
   setupRoute(map, {
     setSheet,
     // "Vis oplandet herfra" under en valgt adresse (#21): samme opland som fra ø-popup'en
@@ -240,7 +254,7 @@ type Stats = {
   region: string; lyskryds: number; veje_km: number; oer: number; oer_over_1km: number;
   stoerste_oe_km: number; stoerste_oe_andel: number; built: string;
 };
-fetch("/api/stats")
+ready.then(() => fetch("/api/stats"))
   .then((r) => (r.ok ? (r.json() as Promise<Stats>) : Promise.reject()))
   .then((s) => {
     totals.km = s.veje_km;

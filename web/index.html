@@ -44,8 +44,11 @@
         </button>
       </header>
 
+      <div id="offline-status" class="connection-status" role="status"></div>
+      <div id="warming-status" class="connection-status" role="status"></div>
+
       <div id="panel-body" class="panel-body">
-        <form id="route-form" class="planner" novalidate>
+        <form id="route-form" class="planner" novalidate inert>
           <div class="stops">
             <div class="field" id="field-fra">
               <label for="fra"><span class="stop-dot stop-fra" aria-hidden="true"></span>Fra</label>

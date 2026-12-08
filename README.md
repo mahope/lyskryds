@@ -14,6 +14,8 @@ To ting:
 
 ## Status
 
+- Venlige ventetilstande (#34): automatisk opvarmning, offline-besked og mulighed for at prøve ruteberegningen igen.
+
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
