@@ -144,10 +144,21 @@ Endpoints:
   og `geometri` (GeoJSON). Koordinaterne afrundes til 5 decimaler (ca. 1 m), og de
   seneste 256 ruter holdes i en LRU-cache, så et gentaget kald (fx en delt rute-URL)
   svarer uden ny beregning. Svaret må caches en time (`Cache-Control`).
-- `GET /data/islands.geojson`, `GET /data/signals.geojson` (også `HEAD`)
+- `GET /api/oer/oversigt`, `GET /api/oer/{z}/{x}/{y}` og `GET /api/oer/indeks`: ø-laget
+  i fliser (#4, #8), som kortet henter efter zoom. Under zoom 9 en forenklet oversigt
+  over hele regionen, ved zoom 9-11 web-mercator-fliser på z9 og ved 11-12 på z10, begge
+  forenklet med Douglas-Peucker til en halv pixel ved niveauets højeste zoom, og fra zoom
+  12 fliser på z11 i fuld detalje. En linje ligger i alle fliser, den berører, så kortet
+  kun henter de fliser, udsnittet dækker (linjer over en kant tegnes to gange, hvilket
+  ikke ses). `indeks` giver `{km, fliser}`: km vej pr. ø-id og fliserne med indhold.
+  Med brotli fylder oversigten 152 KB (mod 604 KB for hele `islands.geojson`), og et
+  udsnit på zoom 12 i Odense er 4 fliser på tilsammen ca. 200 KB. Fliserne laves ved
+  første kald og forvarmes efter opstart (`WARM_TILES=0` slår det fra)
+- `GET /data/islands.geojson`, `GET /data/signals.geojson` (også `HEAD`). Kortet bruger
+  ikke længere `islands.geojson` direkte; `signals.geojson` er kun 36 KB og hentes hel
 - `GET /api/docs`: OpenAPI-dokumentation
 
-Komprimering: `/api/rute` og `/data/*` sendes med brotli, når klienten accepterer
+Komprimering: `/api/rute`, `/api/oer/*` og `/data/*` sendes med brotli, når klienten accepterer
 det (`Accept-Encoding: br`), ellers gzip. Datafilerne komprimeres én gang ved
 opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øerne
 fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.

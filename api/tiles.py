@@ -6,11 +6,11 @@ islands.geojson (3,6 MB, 52.000 linjer) hentes ikke længere i ét hug. Kortet h
 - fliser (web-mercator z/x/y) på mellemzoom med let forenkling,
 - fliser i fuld detalje, når man er zoomet ind.
 
-Hver linje hører til præcis én flise (den, dens første punkt ligger i), så fliser kan
-lægges sammen uden dubletter. En linje kan række ud over sin flise; kortet henter derfor
-også nabofliserne rundt om udsnittet. Forenklingen er Douglas-Peucker med en tolerance
-på en halv pixel ved det højeste zoom, niveauet bruges til, og linjer kortere end
-tolerancen udelades (de ville fylde under en pixel).
+En linje ligger i alle fliser, dens udstrækning berører, så kortet kun skal hente de
+fliser, udsnittet dækker. Linjer over en flisekant kommer derfor med i begge fliser og
+tegnes oven i hinanden, hvilket ikke kan ses. Forenklingen er Douglas-Peucker med en
+tolerance på en halv pixel ved det højeste zoom, niveauet bruges til, og linjer kortere
+end tolerancen udelades (de ville fylde under en pixel).
 """
 
 from __future__ import annotations
@@ -34,10 +34,12 @@ class Level:
     decimals: int
 
 
-# Kortet vælger niveau efter zoom: < 9 oversigt, 9-11 fliser på z9, >= 11 fliser på z11
+# Kortet vælger niveau efter zoom (web/src/tiles.ts): < 9 oversigt, 9-11 fliser på z9,
+# 11-12 fliser på z10, >= 12 fliser på z11 i fuld detalje
 LEVELS = {
     "oversigt": Level("oversigt", None, 9.0, 4),
     "mellem": Level("mellem", 9, 11.0, 5),
+    "naer": Level("naer", 10, 12.0, 5),
     "fuld": Level("fuld", 11, math.inf, 6),
 }
 TILE_ZOOMS = {lv.tile_z: lv for lv in LEVELS.values() if lv.tile_z is not None}
@@ -100,23 +102,31 @@ class IslandTiles:
                 owner.append(int(p["id"]))
         self.lines = lines
         self.owner = np.asarray(owner, dtype=np.int32)
-        first = np.array([ln[0] for ln in lines]) if lines else np.zeros((0, 2))
-        self.lat0 = float(first[:, 1].mean()) if lines else 0.0
+        lo = np.array([ln.min(0) for ln in lines]) if lines else np.zeros((0, 2))
+        hi = np.array([ln.max(0) for ln in lines]) if lines else np.zeros((0, 2))
+        self.lat0 = float(lo[:, 1].mean()) if lines else 0.0
         self._coslat = math.cos(math.radians(self.lat0))
         self.by_tile: dict[int, dict[tuple[int, int], np.ndarray]] = {}
         for z in TILE_ZOOMS:
-            x, y = tile_of(first[:, 0], first[:, 1], z)
-            key = x * (2 ** z) + y
-            order = np.argsort(key, kind="stable")
-            uk, start = np.unique(key[order], return_index=True)
-            bounds = np.append(start, len(order))
-            self.by_tile[z] = {(int(k // 2 ** z), int(k % 2 ** z)): order[bounds[i]:bounds[i + 1]]
-                               for i, k in enumerate(uk)}
+            # fliserne, hver linjes udstrækning (bbox) berører; y vokser mod syd
+            x0, y1 = tile_of(lo[:, 0], lo[:, 1], z)
+            x1, y0 = tile_of(hi[:, 0], hi[:, 1], z)
+            tiles: dict[tuple[int, int], list[int]] = {}
+            for i in range(len(lines)):
+                for x in range(int(x0[i]), int(x1[i]) + 1):
+                    for y in range(int(y0[i]), int(y1[i]) + 1):
+                        tiles.setdefault((x, y), []).append(i)
+            self.by_tile[z] = {k: np.asarray(v, dtype=np.int64) for k, v in tiles.items()}
 
     def km(self) -> list[float]:
         """Km vej pr. ø-id (indeks = id; stumperne, id -1, er ikke med)."""
         n = max(self.props) + 1 if self.props else 0
         return [float(self.props[i]["km"]) if i in self.props else 0.0 for i in range(n)]
+
+    def index(self) -> dict:
+        """Øernes størrelse og de fliser, der har indhold, pr. flise-zoom."""
+        return {"km": self.km(),
+                "fliser": {str(z): sorted([x, y] for x, y in self.by_tile[z]) for z in sorted(self.by_tile)}}
 
     def _xy(self, ln: np.ndarray) -> np.ndarray:
         return np.column_stack([np.radians(ln[:, 0]) * self._coslat * EARTH_R, np.radians(ln[:, 1]) * EARTH_R])

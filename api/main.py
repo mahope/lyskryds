@@ -40,6 +40,7 @@ DATA_FILES = ("islands.geojson", "signals.geojson")
 DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
+WARM_TILES = os.environ.get("WARM_TILES", "1") != "0"  # forvarm ø-fliserne efter opstart (slås fra i tests)
 MAX_SNAP_M = 3000  # længere fra vejnettet end det ligger punktet uden for regionen
 
 
@@ -90,14 +91,15 @@ def load_data() -> None:
 
 def _brotli_data(files: dict) -> None:
     """Brotli-komprimér datafilerne én gang; indtil da får klienterne gzip."""
-    for enc, _ in files.values():
-        enc.variant("br")
     # Ø-fliserne: oversigten og mellemniveauet tager et par sekunder at forenkle; de
     # laves her, så de første besøgende får dem færdige og brotli-komprimerede.
-    if TILES is not None:
+    if TILES is not None and WARM_TILES:
         keys = [(None, 0, 0)] + [(z, x, y) for z in sorted(TILE_ZOOMS) for (x, y) in TILES.by_tile[z]]
         for key in keys:
             _tile_cached(*key).variant("br")
+    # /data/islands.geojson bruges ikke længere af kortet, men kan stadig hentes
+    for enc, _ in files.values():
+        enc.variant("br")
 
 
 def _log_load_fejl(task: asyncio.Task) -> None:
@@ -262,12 +264,13 @@ def oer_oversigt(request: Request):
     return _tile_response(request, None)
 
 
-@app.get("/api/oer/km")
-def oer_km():
-    """Km vej pr. ø-id (indeks = id), så kortet kender øernes størrelse uden at hente dem."""
+@app.get("/api/oer/indeks")
+def oer_indeks():
+    """Km vej pr. ø-id (km[id]) og fliserne med indhold pr. flise-zoom, så kortet kender
+    øernes størrelse og kun henter fliser, der findes."""
     if TILES is None:
         raise HTTPException(503, "Ø-data mangler")
-    return JSONResponse(TILES.km(), headers={"Cache-Control": "public, max-age=3600"})
+    return JSONResponse(TILES.index(), headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/oer/{z}/{x}/{y}")

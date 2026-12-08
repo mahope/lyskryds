@@ -38,6 +38,6 @@ export function mapPadding(extra = 48): { top: number; right: number; bottom: nu
   return { top: extra, right: extra + 40, bottom: extra + 24, left: panel.right + extra };
 }
 
-/** Ø-id -> km vej, fyldt når islands.geojson er hentet. */
+/** Ø-id -> km vej, fyldt fra /api/oer/indeks. */
 export const islandKm = new Map<number, number>();
 export const totals = { km: 0, islands: 0 };
