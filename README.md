@@ -215,7 +215,8 @@ før kun Cloudflares 4 timers browser-cache.
 `/indsigt` sender videre til `/indsigt.html`.
 
 Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
-`node --test`). Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
+`node --test`). CI (`.forgejo/workflows/ci.yml`) kører begge dele, pyflakes-tjek (ruff
+`--select F`) og frontend-buildet ved hvert push til Forgejo, på alle grene. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 
