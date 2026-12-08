@@ -108,7 +108,16 @@ Endpoints:
   Docker-HEALTHCHECK følger den). Svaret har `build`: et kort fingeraftryk af
   API-koden, frontendens index.html og dataene, så et deploy kan bekræftes live
 - `GET /api/stats`
-- `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
+- `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`.
+  Søgningen bruger et SQLite FTS5-indeks: ordene kan stå i vilkårlig rækkefølge
+  ("Odense Vestergade 10", "5000 Vestergade"), et firecifret tal er et postnummer
+  (tal efter husnummeret matcher postnummeret, mens det skrives), veje hvis navn
+  begynder med et søgeord kommer først,
+  "skt" matcher "Sankt", og accenter ignoreres ("alle" finder "Allé"). Uden husnummer
+  vises hver vej én gang. Indekset bygges i Docker-imaget
+  (`python -m api.geocode data/fyn/addresses.tsv.gz data/fyn/addresses.sqlite`, ca.
+  0,3 s at åbne) og ellers i hukommelsen ved opstart (ca. 3 s for Fyn). Opslag tager
+  under 5 ms.
 - `GET /api/punkt?p=lon,lat`: nærmeste punkt på vejnettet til et klik: `{lon, lat, vej_m,
   tekst, adresse}`, hvor `tekst` er nærmeste adresse (inden for 60 m), "Nær …" (inden
   for 300 m) eller koordinaterne. `422`, hvis punktet ligger over 3 km fra en vej

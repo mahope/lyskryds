@@ -16,6 +16,8 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-group pipeline
 COPY api/ ./api/
 COPY data/ ./data/
+# Adresseindekset (SQLite FTS5) bygges én gang her i stedet for ved hver opstart
+RUN /app/.venv/bin/python -m api.geocode data/fyn/addresses.tsv.gz data/fyn/addresses.sqlite
 COPY --from=web /web/dist ./web/dist
 ENV PORT=8000 DATA_DIR=/app/data/fyn STATIC_DIR=/app/web/dist PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000

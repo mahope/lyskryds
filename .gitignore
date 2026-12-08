@@ -4,3 +4,4 @@ node_modules/
 web/dist/
 /raw/
 *.osm.pbf
+data/*/addresses.sqlite
