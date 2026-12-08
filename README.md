@@ -22,6 +22,7 @@ To ting:
 
 - Kortudsnittet kan deles via URL-hashen; `/` fokuserer Fra, og `?` viser tastaturgenveje, som kan slås fra (#29).
 - Brug Min position ved Fra til at finde nærmeste vej og starte ruten, også mens du vælger Til på kortet (#25).
+- Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon på begge sider.
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
