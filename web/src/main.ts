@@ -164,7 +164,18 @@ map.on("load", async () => {
     for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
-  setupRoute(map, { setSheet });
+  setupRoute(map, {
+    setSheet,
+    // "Vis oplandet herfra" under en valgt adresse (#21): samme opland som fra ø-popup'en
+    showOpland: (lon, lat, km, from) => {
+      if (!islandsToggle.checked) {
+        islandsToggle.checked = true; // oplandet tegnes i ø-laget
+        islandsToggle.dispatchEvent(new Event("change"));
+      }
+      popup.remove();
+      opland.show(new maplibregl.LngLat(lon, lat), km, from);
+    },
+  });
 
   // Øerne hentes i fliser efter zoom (#4, #8): forenklet oversigt langt ude, fliser for
   // udsnittet tættere på. Indekset giver øernes størrelse (til ruteresultatet) og

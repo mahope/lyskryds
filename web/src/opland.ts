@@ -1,5 +1,6 @@
 // Opland uden lyskryds (#18): de veje, man kan nå fra et punkt uden at køre gennem et
-// lyskryds, inden for 5-30 minutter eller på hele øen. Startes fra ø-popup'en.
+// lyskryds, inden for 5-30 minutter eller på hele øen. Startes fra ø-popup'en eller fra
+// "Vis oplandet herfra" under en valgt adresse (#21).
 import * as maplibregl from "maplibre-gl";
 import { type OplandProps, OPLAND_HELE_OE_MAX_KM, oplandText } from "./island";
 import { isMobile, mapPadding, reducedMotion } from "./util";
@@ -27,6 +28,7 @@ export function setupOpland(map: maplibregl.Map, opts: { setSheet: (open: boolea
   }, "signals");
 
   let at: [number, number] | null = null;
+  let returnFocus: HTMLElement | null = null; // knappen, der åbnede bjælken, hvis den findes
   let seq = 0;
 
   function select(min: number | null) {
@@ -75,7 +77,11 @@ export function setupOpland(map: maplibregl.Map, opts: { setSheet: (open: boolea
     bar.hidden = true;
     marker.remove();
     (map.getSource("opland") as maplibregl.GeoJSONSource).setData(EMPTY);
-    if (hadFocus) map.getCanvas().focus(); // knappen i popup'en, der åbnede bjælken, findes ikke mere
+    if (!hadFocus) return;
+    // tilbage til knappen, der åbnede bjælken; popup-knappen findes ikke mere, så ellers kortet
+    if (returnFocus?.isConnected && returnFocus.offsetParent !== null) returnFocus.focus();
+    else map.getCanvas().focus();
+    returnFocus = null;
   }
 
   // På mobil ligger bjælken lige over bundarket, også når det klappes ud eller ind
@@ -92,8 +98,9 @@ export function setupOpland(map: maplibregl.Map, opts: { setSheet: (open: boolea
   map.getContainer().addEventListener("lyskryds:picking", hide);
 
   /** Vis oplandet fra et punkt. islandKm: øens størrelse, så "Hele øen" kun tilbydes for små øer. */
-  function show(lngLat: maplibregl.LngLat, islandKm: number) {
+  function show(lngLat: maplibregl.LngLat, islandKm: number, from: HTMLElement | null = null) {
     at = [lngLat.lng, lngLat.lat];
+    returnFocus = from;
     marker.setLngLat(lngLat).addTo(map);
     const whole = choices.find((b) => !b.dataset.min)!;
     whole.hidden = islandKm > OPLAND_HELE_OE_MAX_KM;

@@ -58,6 +58,9 @@ class AddressField {
     this.input.addEventListener("blur", () => window.setTimeout(() => this.close(), 120));
   }
 
+  /** Sat af setupRoute: viser oplandet uden lyskryds fra adressen (#21). */
+  onOpland: ((a: Addr, km: number, from: HTMLElement) => void) | null = null;
+
   set(a: Addr | null) {
     this.chosen = a;
     this.input.value = a?.tekst ?? "";
@@ -77,7 +80,21 @@ class AddressField {
     try {
       const r = await fetch(`/api/oe?p=${a.lon},${a.lat}`, { signal: ctrl.signal });
       if (!r.ok) return;
-      this.info.textContent = islandText((await r.json()) as IslandInfo);
+      const info = (await r.json()) as IslandInfo;
+      this.info.textContent = islandText(info);
+      // Oplandet kan ellers kun åbnes ved et klik på kortet (#21); knappen gør det muligt
+      // med tastatur og skærmlæser for en valgt adresse
+      // ikke for stumper mellem to lyskryds (oe -1), som kortets popup heller ikke tilbyder
+      if (this.onOpland && info.oe !== null && info.oe >= 0) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "info-action";
+        b.textContent = "Vis oplandet herfra";
+        // navnet begynder med den synlige tekst (WCAG 2.5.3, talestyring)
+        b.setAttribute("aria-label", `Vis oplandet herfra: ${a.tekst}`);
+        b.addEventListener("click", () => this.onOpland?.(a, info.km ?? 0, b));
+        this.info.append(" ", b);
+      }
     } catch {
       /* ø-info er en bonus; fejl skjules */
     }
@@ -247,13 +264,23 @@ function markerEl(key: Key): HTMLElement {
   return el;
 }
 
-export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean) => void }): void {
+export function setupRoute(
+  map: maplibregl.Map,
+  opts: {
+    setSheet: (open: boolean) => void;
+    showOpland?: (lon: number, lat: number, km: number, from: HTMLElement) => void;
+  },
+): void {
   const form = document.getElementById("route-form") as HTMLFormElement;
   const go = document.getElementById("go") as HTMLButtonElement;
   const result = document.getElementById("result")!;
   // "Undgå motorvej" (#19): ruterne beregnes uden motorveje og -ramper
   const avoidMw = document.getElementById("avoid-motorway") as HTMLInputElement;
   const fields = { fra: new AddressField("fra"), til: new AddressField("til") };
+  if (opts.showOpland) {
+    const show = opts.showOpland;
+    for (const f of [fields.fra, fields.til]) f.onOpland = (a, km, from) => show(a.lon, a.lat, km, from);
+  }
 
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
   map.addSource("route", { type: "geojson", data: empty });
