@@ -19,6 +19,7 @@ from scipy.spatial import cKDTree
 
 BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
 EARTH_R = 6371008.8
+SNAP_SPACING_M = 25.0  # max afstand mellem snap-indekspunkter langs en kant
 
 
 @dataclass
@@ -64,10 +65,26 @@ class Router:
         self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
         self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
 
-        # KD-træ over alle geometripunkter (i meter) til snapping
-        n_pts = np.diff(self.g_start)
-        self.pt_edge = np.repeat(np.arange(len(self.e_u)), n_pts)
-        self.tree = cKDTree(self._xy(self.g_lon, self.g_lat))
+        # KD-træ til snapping over alle geometripunkter plus fortættede punkter, så der
+        # højst er SNAP_SPACING_M mellem to indekspunkter langs enhver kant
+        self.pt_xy, self.pt_edge = self._snap_points()
+        self.tree = cKDTree(self.pt_xy)
+
+    def _snap_points(self) -> tuple[np.ndarray, np.ndarray]:
+        xy = self._xy(self.g_lon, self.g_lat)
+        n_edges = len(self.e_u)
+        pt_edge = np.repeat(np.arange(n_edges), np.diff(self.g_start))
+        # segmenter: punkt i -> i+1 inden for samme kant
+        same = pt_edge[:-1] == pt_edge[1:]
+        a, b, seg_edge = xy[:-1][same], xy[1:][same], pt_edge[:-1][same]
+        k = np.maximum(np.ceil(np.sqrt(((b - a) ** 2).sum(1)) / SNAP_SPACING_M).astype(np.int64), 1)
+        # punkter ved t = j/k for j = 1..k-1 (endepunkterne er allerede med)
+        extra = k - 1
+        seg_idx = np.repeat(np.arange(len(k)), extra)
+        j = np.arange(extra.sum()) - np.repeat(np.cumsum(extra) - extra, extra) + 1
+        t = (j / k[seg_idx])[:, None]
+        dense = a[seg_idx] + (b[seg_idx] - a[seg_idx]) * t
+        return np.vstack([xy, dense]), np.concatenate([pt_edge, seg_edge[seg_idx]])
 
     def warmup(self) -> None:
         """Ét rutekald i begge moduser, så første rigtige kald ikke betaler opstartsomkostninger."""
@@ -86,9 +103,13 @@ class Router:
 
     def snap(self, lon: float, lat: float) -> Snap:
         p = self._xy([lon], [lat])[0]
-        _, idxs = self.tree.query(p, k=8)
+        # Nærmeste indekspunkt ligger d0 væk, så den nærmeste vej er højst d0 væk, og et
+        # af dens indekspunkter ligger højst SNAP_SPACING_M / 2 længere ude. Alle kanter
+        # med et punkt inden for den radius er derfor kandidater, og resultatet er eksakt.
+        d0, _ = self.tree.query(p)
+        idxs = self.tree.query_ball_point(p, d0 + SNAP_SPACING_M / 2 + 1e-6)
         best = None
-        for e in {int(self.pt_edge[i]) for i in np.atleast_1d(idxs)}:
+        for e in {int(self.pt_edge[i]) for i in idxs}:
             xy = self._xy(*self.edge_coords(e).T)
             a, b = xy[:-1], xy[1:]
             ab = b - a
