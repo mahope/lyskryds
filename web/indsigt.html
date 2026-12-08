@@ -43,6 +43,10 @@
           Andelen af distriktets veje, der ikke hænger sammen med dets største lyskryds-fri ø.
           Høj andel betyder, at man ofte må gennem et lyskryds for at komme rundt i distriktet.
         </p>
+        <figure class="fragment-chart">
+          <figcaption>De 15 mest fragmenterede postdistrikter</figcaption>
+          <ol id="fragment-diagram" role="list"></ol>
+        </figure>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="frag-h"><table id="frag" aria-labelledby="frag-h"></table></div>
       </section>
 
@@ -61,6 +65,11 @@
       <section aria-labelledby="alle-h">
         <details class="all">
           <summary><h2 id="alle-h">Alle postdistrikter</h2></summary>
+          <div class="table-controls">
+            <label for="distriktsfilter">Find postdistrikt</label>
+            <input id="distriktsfilter" type="search" placeholder="Postnummer eller bynavn" disabled />
+            <p id="antal" class="note" role="status">Henter distrikter…</p>
+          </div>
           <div class="table-wrap" tabindex="0" role="region" aria-labelledby="alle-h"><table id="alle" aria-labelledby="alle-h"></table></div>
         </details>
       </section>
