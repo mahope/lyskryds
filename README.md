@@ -102,7 +102,8 @@ Miljøvariabler:
 Endpoints:
 - `GET /api/health`: `503` mens grafen loades og routeren varmes op ved opstart, `200`
   når den er klar (første rute er derfor lige så hurtig som de efterfølgende;
-  Docker-HEALTHCHECK følger den)
+  Docker-HEALTHCHECK følger den). Svaret har `build`: et kort fingeraftryk af
+  API-koden, frontendens index.html og dataene, så et deploy kan bekræftes live
 - `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
 - `GET /api/punkt?p=lon,lat`: nærmeste punkt på vejnettet til et klik: `{lon, lat, vej_m,
