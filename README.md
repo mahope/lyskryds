@@ -20,6 +20,7 @@ To ting:
 - Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Klient-IP'en læses af uvicorn fra `X-Forwarded-For`; Docker-imaget stoler på alle proxyer (`--forwarded-allow-ips=*`), fordi containeren kun kan nås gennem Traefik. Uden det ville alle besøgende dele Traefiks IP og ét fælles budget. En forfalsket header kan omgå grænsen, men ikke andet.
 
 - Kortudsnittet kan deles via URL-hashen; `/` fokuserer Fra, og `?` viser tastaturgenveje, som kan slås fra (#29).
+- Brug Min position ved Fra til at finde nærmeste vej og starte ruten, også mens du vælger Til på kortet (#25).
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af

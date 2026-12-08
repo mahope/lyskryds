@@ -5,8 +5,8 @@ import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
 import { directionsHtml, type Step } from "./directions";
 import { compareText } from "./compare";
+import { type Addr, currentPosition, roadPoint } from "./position";
 
-type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
 type Route = {
   tid_s: number;
@@ -40,6 +40,7 @@ class AddressField {
   private ctrl?: AbortController;
   private info: HTMLElement;
   private infoCtrl?: AbortController;
+  revision = 0;
   chosen: Addr | null = null;
   onPick: () => void = () => {};
 
@@ -64,6 +65,10 @@ class AddressField {
   onOpland: ((a: Addr, km: number, from: HTMLElement) => void) | null = null;
 
   set(a: Addr | null) {
+    this.revision++;
+    window.clearTimeout(this.timer);
+    window.clearTimeout(this.spinTimer);
+    this.ctrl?.abort();
     this.chosen = a;
     this.input.value = a?.tekst ?? "";
     this.input.parentElement!.parentElement!.classList.toggle("is-set", !!a);
@@ -136,6 +141,7 @@ class AddressField {
   }
 
   private onInput() {
+    this.revision++;
     this.chosen = null;
     void this.showIsland(null);
     this.input.parentElement!.parentElement!.classList.remove("is-set");
@@ -337,6 +343,7 @@ export function setupRoute(
     const was = picking;
     picking = k;
     pickSeq++;
+    if (k === "fra") fields.fra.revision++;
     document.body.classList.toggle("is-picking", !!k);
     map.getCanvas().style.cursor = k ? "crosshair" : "";
     for (const b of pickBtns) b.setAttribute("aria-pressed", String(b.dataset.pick === k));
@@ -374,15 +381,12 @@ export function setupRoute(
     const seq = ++pickSeq;
     hintText.textContent = "Finder nærmeste vej…";
     try {
-      const r = await fetch(`/api/punkt?p=${e.lngLat.lng.toFixed(6)},${e.lngLat.lat.toFixed(6)}`);
+      const pt = await roadPoint(e.lngLat.lng, e.lngLat.lat);
       if (seq !== pickSeq) return; // valget er skiftet eller annulleret imens
-      if (r.status === 422) {
+      if (!pt) {
         hintText.textContent = "Der er ingen vej i nærheden. Vælg et punkt tættere på en vej.";
         return;
       }
-      if (!r.ok) throw new Error(String(r.status));
-      const pt = (await r.json()) as Addr;
-      if (seq !== pickSeq) return;
       fields[k].set({ tekst: pt.tekst, lon: pt.lon, lat: pt.lat });
       markers[k].setLngLat([pt.lon, pt.lat]).addTo(map);
       const other: Key = k === "fra" ? "til" : "fra";
@@ -568,6 +572,37 @@ export function setupRoute(
         input.focus();
         input.select();
       }
+    }
+  });
+
+  const positionBtn = document.getElementById("min-position") as HTMLButtonElement;
+  positionBtn.addEventListener("click", async () => {
+    if (positionBtn.getAttribute("aria-busy") === "true") return;
+    if (picking === "fra") setPicking(null);
+    const fra = fields.fra;
+    const revision = fra.revision;
+    const stillCurrent = () => revision === fra.revision;
+    positionBtn.setAttribute("aria-busy", "true");
+    fra.setError("");
+    try {
+      const [lon, lat] = await currentPosition(navigator.geolocation);
+      if (!stillCurrent()) return;
+      const pt = await roadPoint(lon, lat).catch(() => {
+        throw new Error("Positionen kunne ikke slås op på vejnettet. Prøv igen.");
+      });
+      if (!stillCurrent()) return;
+      if (!pt) {
+        fra.setError("Din position ligger uden for det danske vejnet eller for langt fra en vej. Skriv en adresse i stedet.");
+        return;
+      }
+      fra.set(pt);
+      markers.fra.setLngLat([pt.lon, pt.lat]).addTo(map);
+      map.flyTo({ center: [pt.lon, pt.lat], zoom: Math.max(map.getZoom(), 14), padding: mapPadding(56), duration: reducedMotion() ? 0 : 900 });
+      if (fields.til.chosen) void calc();
+    } catch (e) {
+      if (stillCurrent()) fra.setError((e as Error).message);
+    } finally {
+      positionBtn.removeAttribute("aria-busy");
     }
   });
 

@@ -61,7 +61,11 @@
                   <p class="dropdown-status" role="status"></p>
                 </div>
               </div>
-              <p class="field-msg" id="fra-msg"></p>
+              <button type="button" id="min-position" class="position-btn" aria-describedby="fra-msg">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" /><circle cx="10" cy="10" r="2" /><path d="M10 1v3m0 12v3M1 10h3m12 0h3" /></svg>
+                <span class="spinner" aria-hidden="true"></span>Min position
+              </button>
+              <p class="field-msg" id="fra-msg" role="status"></p>
               <p class="field-info" id="fra-info" aria-live="polite"></p>
             </div>
 
