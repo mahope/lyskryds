@@ -1,4 +1,4 @@
-"""Bevar ruterne fra før hukommelsesoptimeringen."""
+"""Bevar ruterne fra før hukommelsesoptimeringen (a3029ab, data/fyn)."""
 import json
 from pathlib import Path
 

@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre.
+- Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre. Se [måling](#api-hukommelse).
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
@@ -315,3 +315,35 @@ Deployes på `lyskryds.mahoje.dk` via Dokploy (håndteres af orchestratoren).
 Koden er udgivet under **MIT** (se [`LICENSE`](LICENSE)). Kartografiske data er
 OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL — den licens gælder data,
 ikke koden. Basemap-tiles leveres af OpenFreeMap. Bidrag og forks er velkomne.
+
+
+## API-hukommelse
+
+Målt før (a3029ab) og efter på Linux med `data/dk`, samme forudbyggede SQLite-adresseindeks som i Docker,
+uden baggrundsforvarmning af ø-fliser (`WARM_TILES=0`). RSS er målt i friske
+processer; rutetider er medianen af 10 ukachede beregninger af begge
+rutevarianter pr. strækning (50 rutepar i alt).
+
+| Måling | Før | Efter |
+| --- | ---: | ---: |
+| RSS efter grafens opbygning (MiB) | 603,5 | 515,3 |
+| RSS efter adresseindeks (MiB) | 703,0 | 632,9 |
+| RSS efter fliseindeks (MiB) | 705,1 | 634,9 |
+| RSS efter opstart (MiB) | 720,3 | 650,2 |
+| RSS efter 50 rutepar (MiB) | 720,4 | 650,2 |
+| Odense (ms) | 153,97 | 132,16 |
+| Nyborg-Svendborg (ms) | 43,32 | 42,78 |
+| Nyborg-Middelfart (ms) | 51,80 | 48,72 |
+| Odense-Nyborg (ms) | 201,88 | 174,11 |
+| Esbjerg-Kolding (ms) | 47,83 | 45,22 |
+
+Ca. 10 % mindre RSS efter opstart. Vægte og koordinater beholder deres
+64-bit præcision. Målingen omfatter ikke forvarmede fliser og indsigt;
+rutetider varierer med maskinens belastning.
+
+Gentag fra repoets rod uden at ændre de committede data:
+
+```sh
+uv run python -m api.geocode data/dk/addresses.tsv.gz /tmp/lyskryds-maal.sqlite
+uv run python scripts/maal_ram.py /tmp/lyskryds-maal.sqlite
+```

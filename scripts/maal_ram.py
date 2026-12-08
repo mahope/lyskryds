@@ -27,6 +27,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("indeks", type=Path, help="SQLite-indeks bygget fra data/dk uden for repoet")
     args = parser.parse_args()
+    if not args.indeks.is_file():
+        parser.error("Byg SQLite-indekset før målingen")
     os.environ["DATA_DIR"] = str(Path("data/dk").resolve())
     os.environ["WARM_TILES"] = "0"
     from api import main as api
