@@ -24,6 +24,8 @@ To ting:
   for at se dens størrelse.
 - M3: A→B-ruten. Du vælger to adresser via autocomplete, og ruten med færrest
   lyskryds vises sammen med den hurtigste almindelige rute til sammenligning.
+- Prisen for at undgå lyskryds (#23): én linje over ruterne, fx "Uden lyskryds: 3 min og
+  2,1 km længere, men 5 lyskryds færre" (`web/src/compare.ts`).
 - Design-runde: eget kartografisk udtryk (Overpass, en fri font tegnet efter
   vejskilte-skrift). Ruten uden lyskryds tegnes kraftigt grønt med kant, den
   hurtigste grå og stiplet, og øerne dæmpes mens en rute vises. Resultatet viser

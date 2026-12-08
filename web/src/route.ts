@@ -3,6 +3,7 @@ import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plura
 import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
 import { directionsHtml, type Step } from "./directions";
+import { compareText } from "./compare";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -516,7 +517,7 @@ export function setupRoute(
     history.replaceState(null, "", url);
 
     const mwNote = avoidMw.checked ? `<p class="note">Ruterne undgår motorveje.</p>` : "";
-    result.innerHTML = verdictHtml(u) + routesHtml(u, n, same) + noteHtml(u, n, same) + mwNote +
+    result.innerHTML = verdictHtml(u) + `<p class="compare">${esc(compareText(u, n))}</p>` + routesHtml(u, n, same) + noteHtml(u, n, same) + mwNote +
       directionsHtml(u.vejvisning, u.lyskryds === 0 ? "ruten uden lyskryds" : "ruten med færrest lyskryds") +
       `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
       `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
@@ -637,11 +638,8 @@ function routesHtml(u: Route, n: Route, same: boolean): string {
 }
 
 function noteHtml(u: Route, n: Route, same: boolean): string {
-  if (same) return `<p class="note">Den hurtigste rute er allerede den med færrest lyskryds, så der er kun én rute at vise.</p>`;
-  const saved = n.lyskryds - u.lyskryds;
-  const extra = u.tid_s - n.tid_s;
-  const cost = extra < 60 ? "uden at det koster tid" : `for <strong>${fmtTime(extra)}</strong> ekstra køretid`;
-  return `<p class="note">Du slipper for <strong>${plural(saved, "lyskryds", "lyskryds")}</strong> ${cost}.</p>` + signalLegend(u);
+  // Selve sammenligningen står i linjen over ruterne (compare.ts); her kun tegnforklaringen.
+  return same ? "" : signalLegend(u);
 }
 
 function signalLegend(u: Route): string {
