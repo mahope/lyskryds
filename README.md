@@ -39,7 +39,8 @@ To ting:
   større ø og til den store ø.
 - Opland uden lyskryds: "Hvor langt når jeg herfra?" i ø-popup'en tegner de veje,
   man kan nå fra punktet uden at køre gennem et lyskryds, inden for 5, 10, 20 eller
-  30 minutter, eller hele øen for øer op til 2.000 km vej. Ensretning tæller med, så
+  30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
+  undtagen den store ø). Ensretning tæller med, så
   oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan

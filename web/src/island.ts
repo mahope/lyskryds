@@ -21,7 +21,7 @@ export type OplandProps = { minutter: number | null; km: number; kanter: number;
 /** Opsummering af oplandet (#18): hvor meget vej man når uden at køre gennem et lyskryds. */
 export function oplandText(p: OplandProps): string {
   if (p.km <= 0) return "Herfra kan du ikke køre nogen vegne uden at passere et lyskryds.";
-  if (p.minutter === null) return `Hele øen herfra: ${fmtKm(p.km)} vej, du kan nå uden lyskryds.`;
+  if (p.minutter === null) return `Uden tidsloft: ${fmtKm(p.km)} vej, du kan nå herfra uden lyskryds.`;
   return `${fmtKm(p.km)} vej inden for ${p.minutter}\u00a0min uden lyskryds.`;
 }
 

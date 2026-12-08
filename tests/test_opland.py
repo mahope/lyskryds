@@ -35,6 +35,14 @@ def test_lille_graf_ensretning(tmp_path):
     assert r.reachable(*A)["km"] == pytest.approx(0.64, abs=0.01)
 
 
+def test_lille_graf_rundtur_tilbage_paa_ensrettet_startkant(tmp_path):
+    # Start midt på den ensrettede kant 0 -> 3: stykket bag startpunktet nås via en
+    # rundtur (3 -> 2 -> 1 -> 0) og skal med, så hele grafen er oplandet.
+    r = make_graph(tmp_path, signal_on_short=False, oneway_long=1)
+    o = r.reachable(10.005, 55.01)
+    assert o["km"] == pytest.approx(6.08, abs=0.01)
+
+
 def test_tidsloft_giver_voksende_opland(client):
     km = [client.get(f"/api/opland?p=10.79,55.3127&min={m}").json()["properties"]["km"]
           for m in (5, 10, 20)]

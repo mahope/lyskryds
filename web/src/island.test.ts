@@ -34,6 +34,6 @@ test("ingen vejforbindelse", () => {
 test("opland med og uden tidsloft", () => {
   assert.equal(oplandText({ minutter: 10, km: 190.6, kanter: 1679, oe: 0 }), `191${NB}km vej inden for 10${NB}min uden lyskryds.`);
   assert.equal(oplandText({ minutter: null, km: 525.5, kanter: 2114, oe: 1 }),
-    `Hele øen herfra: 526${NB}km vej, du kan nå uden lyskryds.`);
+    `Uden tidsloft: 526${NB}km vej, du kan nå herfra uden lyskryds.`);
   assert.ok(oplandText({ minutter: 5, km: 0, kanter: 0, oe: -1 }).includes("ikke køre nogen vegne"));
 });

@@ -2,11 +2,11 @@
 // lyskryds, inden for 5-30 minutter eller på hele øen. Startes fra ø-popup'en.
 import * as maplibregl from "maplibre-gl";
 import { type OplandProps, OPLAND_HELE_OE_MAX_KM, oplandText } from "./island";
-import { mapPadding, reducedMotion } from "./util";
+import { isMobile, mapPadding, reducedMotion } from "./util";
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
-export function setupOpland(map: maplibregl.Map) {
+export function setupOpland(map: maplibregl.Map, opts: { setSheet: (open: boolean) => void }) {
   const bar = document.getElementById("opland-bar")!;
   const text = document.getElementById("opland-text")!;
   const choices = [...bar.querySelectorAll<HTMLButtonElement>("button[data-min]")];
@@ -44,6 +44,7 @@ export function setupOpland(map: maplibregl.Map) {
       if (my !== seq) return;
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as { detail?: string } | null;
+        if (my !== seq) return;
         text.textContent = d?.detail ?? "Oplandet kunne ikke hentes. Prøv igen.";
         (map.getSource("opland") as maplibregl.GeoJSONSource).setData(EMPTY);
         return;
@@ -56,7 +57,10 @@ export function setupOpland(map: maplibregl.Map) {
       if (fit && pts.length) {
         const b = new maplibregl.LngLatBounds(pts[0] as [number, number], pts[0] as [number, number]);
         for (const p of pts) b.extend(p as [number, number]);
-        map.fitBounds(b, { padding: mapPadding(), maxZoom: 15, animate: !reducedMotion() });
+        // bjælken ligger over kortet nederst; hold linjerne fri af den
+        const pad = mapPadding();
+        pad.bottom = Math.max(pad.bottom, window.innerHeight - bar.getBoundingClientRect().top + 16);
+        map.fitBounds(b, { padding: pad, maxZoom: 15, animate: !reducedMotion() });
       }
     } catch {
       if (my === seq) text.textContent = "Oplandet kunne ikke hentes. Tjek forbindelsen og prøv igen.";
@@ -64,12 +68,23 @@ export function setupOpland(map: maplibregl.Map) {
   }
 
   function hide() {
+    if (bar.hidden) return;
+    const hadFocus = bar.contains(document.activeElement);
     at = null;
     seq++;
     bar.hidden = true;
     marker.remove();
     (map.getSource("opland") as maplibregl.GeoJSONSource).setData(EMPTY);
+    if (hadFocus) map.getCanvas().focus(); // knappen i popup'en, der åbnede bjælken, findes ikke mere
   }
+
+  // På mobil ligger bjælken lige over bundarket, også når det klappes ud eller ind
+  const panel = document.getElementById("panel")!;
+  function placeBar() {
+    bar.style.bottom = isMobile() && !bar.hidden ? `${panel.getBoundingClientRect().height + 8}px` : "";
+  }
+  new ResizeObserver(placeBar).observe(panel);
+  window.addEventListener("resize", placeBar);
 
   for (const b of choices) b.addEventListener("click", () => load(b.dataset.min ? Number(b.dataset.min) : null, true));
   close.addEventListener("click", hide);
@@ -77,12 +92,18 @@ export function setupOpland(map: maplibregl.Map) {
   map.getContainer().addEventListener("lyskryds:picking", hide);
 
   /** Vis oplandet fra et punkt. islandKm: øens størrelse, så "Hele øen" kun tilbydes for små øer. */
-  return function show(lngLat: maplibregl.LngLat, islandKm: number) {
+  function show(lngLat: maplibregl.LngLat, islandKm: number) {
     at = [lngLat.lng, lngLat.lat];
     marker.setLngLat(lngLat).addTo(map);
     const whole = choices.find((b) => !b.dataset.min)!;
     whole.hidden = islandKm > OPLAND_HELE_OE_MAX_KM;
+    if (isMobile()) opts.setSheet(false); // giv kortet plads; bjælken følger bundarket (nedenfor)
     bar.hidden = false;
-    load(whole.hidden ? 10 : null, true);
-  };
+    placeBar();
+    const first = whole.hidden ? 10 : null;
+    load(first, true);
+    choices.find((b) => (b.dataset.min || null) === (first === null ? null : String(first)))?.focus();
+  }
+
+  return { show, hide };
 }

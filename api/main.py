@@ -202,13 +202,13 @@ OPLAND_HELE_OE_MAX_KM = 2000  # "hele øen" kun for øer, der kan tegnes i ét h
 
 @lru_cache(maxsize=64)
 def _opland_cached(lon: float, lat: float, minutter: int | None) -> Encoded:
+    if ROUTER.snap(lon, lat).dist_m > MAX_SNAP_M:
+        raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
     if minutter is None:
         info = _oe_cached(lon, lat)
-        if info["oe"] >= 0 and info["km"] > OPLAND_HELE_OE_MAX_KM:
+        if info.get("oe") is not None and info["oe"] >= 0 and info["km"] > OPLAND_HELE_OE_MAX_KM:
             raise HTTPException(422, "Øen er for stor til at vise hele; vælg et tidsloft")
     r = ROUTER.reachable(lon, lat, None if minutter is None else minutter * 60)
-    if r["snap_m"] > MAX_SNAP_M:
-        raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
     body = {"type": "Feature",
             "geometry": {"type": "MultiLineString", "coordinates": r["lines"]},
             "properties": {"minutter": minutter, "km": r["km"], "kanter": r["kanter"],

@@ -183,15 +183,16 @@ class Router:
                 starts.append(int(node)); cost.append(t)
         lines: list[list[list[float]]] = []
         km = 0.0
-        # selve startkanten, så langt man kan nå i hver tilladt retning
+        # selve startkanten, så langt man kan nå direkte i hver tilladt retning (som
+        # intervaller af kanten; resten kan nås via en rundtur og lægges til nedenfor)
+        start_iv: list[tuple[float, float]] = []
         for f_end, ok in ((0.0, ow0 <= 0), (1.0, ow0 >= 0)):
             if not ok:
                 continue
             span = abs(f_end - s.frac)
             reach = span if self.e_time[e0] <= 0 else min(span, limit / self.e_time[e0])
             f1 = s.frac + (reach if f_end > s.frac else -reach)
-            if reach > 0:
-                lines.append(np.round(self._partial(e0, s.frac, f1), 5).tolist()); km += reach * self.e_len[e0] / 1000
+            start_iv.append((min(s.frac, f1), max(s.frac, f1)))
         dist = np.full(self.nv, np.inf)
         if starts:
             # én søgning pr. start (få knuder), min over starter inkl. startomkostning
@@ -204,7 +205,18 @@ class Router:
             fa = np.where((self.e_ow >= 0) & np.isfinite(dist[self.e_u]), (limit - dist[self.e_u]) / t, 0.0)
             fb = np.where((self.e_ow <= 0) & np.isfinite(dist[self.e_v]), (limit - dist[self.e_v]) / t, 0.0)
         fa = np.clip(np.nan_to_num(fa, posinf=1.0), 0, 1); fb = np.clip(np.nan_to_num(fb, posinf=1.0), 0, 1)
-        fa[e0] = fb[e0] = 0.0  # startkanten er tegnet ovenfor
+        # startkanten: foreningen af det direkte stykke og stykkerne fra enderne
+        start_iv += [(0.0, float(fa[e0])), (1.0 - float(fb[e0]), 1.0)]
+        merged: list[list[float]] = []
+        for a, b in sorted(iv for iv in start_iv if iv[1] > iv[0]):
+            if merged and a <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        for a, b in merged:
+            lines.append(np.round(self._partial(e0, a, b), 5).tolist())
+            km += (b - a) * self.e_len[e0] / 1000
+        fa[e0] = fb[e0] = 0.0
         n_edges = 0
         for e in np.nonzero((fa > 0) | (fb > 0))[0].tolist():
             if fa[e] + fb[e] >= 1.0:

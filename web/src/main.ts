@@ -92,7 +92,7 @@ map.on("load", async () => {
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: "260px" });
   popup.on("close", () => map.setFilter("island-sel", ["==", ["get", "id"], -999]));
   map.getContainer().addEventListener("lyskryds:picking", () => popup.remove());
-  const showOpland = setupOpland(map);
+  const opland = setupOpland(map, { setSheet });
   const showPopup = (lngLat: maplibregl.LngLat, title: string, text: string, extra?: HTMLElement) => {
     const el = document.createElement("div");
     const t = document.createElement("strong");
@@ -134,7 +134,7 @@ map.on("load", async () => {
     b.textContent = "Hvor langt når jeg herfra?";
     b.addEventListener("click", () => {
       popup.remove();
-      showOpland(lngLat, km);
+      opland.show(lngLat, km);
     });
     return b;
   }
@@ -146,6 +146,7 @@ map.on("load", async () => {
   const islandsToggle = document.getElementById("show-islands") as HTMLInputElement;
   islandsToggle.addEventListener("change", () => {
     const v = islandsToggle.checked ? "visible" : "none";
+    if (!islandsToggle.checked) opland.hide();
     for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
