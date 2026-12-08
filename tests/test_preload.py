@@ -58,3 +58,24 @@ def test_load_fejl_logges_og_health_forbliver_roed(monkeypatch, caplog):
         svar = asyncio.run(forloeb())
     assert svar.status_code == 503
     assert any(r.exc_info and "korrupt graf" in str(r.exc_info[1]) for r in caplog.records)
+
+
+def test_adresseindeks_og_router_loades_samtidig(monkeypatch):
+    adresse_startet = threading.Event()
+    rigtig_index = main.AddressIndex
+    rigtig_warmup = main.Router.warmup
+
+    def indeks(*args):
+        adresse_startet.set()
+        return rigtig_index(*args)
+
+    def warmup(router):
+        assert adresse_startet.wait(2)
+        assert not main.READY
+        rigtig_warmup(router)
+
+    monkeypatch.setattr(main, "AddressIndex", indeks)
+    monkeypatch.setattr(main.Router, "warmup", warmup)
+    main.load_data()
+    assert main.READY
+    assert main.ADDR.search("Odense")
