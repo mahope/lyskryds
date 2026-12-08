@@ -142,3 +142,9 @@ Output i `data/<region>/`:
 - `web/` — MapLibre GL JS (Vite): ø-kortet + to adressefelter + ruten.
 
 Deployes på `lyskryds.mahoje.dk` via Dokploy (håndteres af orchestratoren).
+
+## Licens
+
+Koden er udgivet under **MIT** (se [`LICENSE`](LICENSE)). Kartografiske data er
+OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL — den licens gælder data,
+ikke koden. Basemap-tiles leveres af OpenFreeMap. Bidrag og forks er velkomne.
