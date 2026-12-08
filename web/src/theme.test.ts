@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { preference, resolveTheme, keepOverlays } from "./theme.ts";
 
@@ -23,4 +24,44 @@ test("Temaskift bevarer egne kilder, filtre, rækkefølge og synlighed", () => {
   assert.deepEqual(result.layers.map(l => l.id), ["new", "island-sel", "route-free"]);
   assert.deepEqual(result.layers[1].filter, previous.layers[1].filter);
   assert.deepEqual(result.layers[2].layout, previous.layers[2].layout);
+});
+
+test("Alle egne kortkilder følger med, og farverne kan skifte tilbage", () => {
+  const ids = ["islands", "signals", "opland", "route", "route-signals"];
+  const sources = Object.fromEntries(ids.map(id => [id, { type: "geojson", data: "/data/" + id }]));
+  const prev = { version: 8, sources, layers: [
+    { id: "opland", source: "opland", type: "line", paint: { "line-color": "#14171c" } },
+    { id: "route-free", source: "route", type: "line", paint: { "line-color": "#0a7a45", "line-width": 5 } },
+    { id: "islands", source: "islands", type: "line", paint: { "line-opacity": 0.4 } },
+  ] };
+  const base = { version: 8, sources: {}, layers: [] };
+  const dark = keepOverlays(prev as any, base as any, "dark");
+  assert.deepEqual(dark.sources, sources);
+  assert.equal(dark.layers[0].paint["line-color"], "#e2e8f0");
+  assert.equal(dark.layers[1].paint["line-color"], "#26b978");
+  assert.equal(dark.layers[1].paint["line-width"], 5);
+  assert.equal(dark.layers[2].paint["line-opacity"], 0.4);
+  const light = keepOverlays(dark, base as any, "light");
+  assert.equal(light.layers[0].paint["line-color"], "#14171c");
+  assert.equal(light.layers[1].paint["line-color"], "#0a7a45");
+});
+
+test("Teksttokens opfylder AA-kontrast i begge temaer", () => {
+  const css = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+  const [light, dark] = css.split(':root[data-theme="dark"]');
+  const tokens = (s: string) => Object.fromEntries([...s.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map(m => [m[1], m[2]]));
+  const luminance = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0);
+  const pairs = [
+    ["ink", "paper"], ["ink-2", "paper"], ["muted", "paper"], ["muted", "wash"],
+    ["go", "paper"], ["go-dark", "paper"], ["on-go", "go-button"], ["on-go", "go-button-hover"],
+    ["on-amber", "amber"], ["error", "error-wash"], ["signal", "paper"], ["muted", "go-wash"],
+  ];
+  for (const theme of [tokens(light), { ...tokens(light), ...tokens(dark) }]) {
+    for (const [fg, bg] of pairs) {
+      const [hi, lo] = [luminance(theme[fg]), luminance(theme[bg])].sort((a, b) => b - a);
+      assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, fg + " på " + bg);
+    }
+  }
 });
