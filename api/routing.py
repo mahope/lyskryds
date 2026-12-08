@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 
 BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
 EARTH_R = 6371008.8
-SNAP_SPACING_M = 25.0
+SNAP_SPACING_M = 25.0  # max afstand mellem snap-indekspunkter langs en kant
 # A* (#1): højeste fart, en bue må have (buernes tid klemmes til mindst længde / VMAX, så
 # luftlinje / VMAX aldrig overvurderer resten af turen, og A* finder den bedste rute).
 VMAX_MS = 130 / 3.6
@@ -34,7 +34,7 @@ ASTAR_MAX_EXPANDED = 40_000
 # Lavere loft uden lyskryds: selv på samme ø kan ensretning tvinge ruten gennem et lyskryds
 # (fx Esbjerg-Kolding), og det opdager A* først efter at have udvidet hele den del af øen,
 # der kan nås uden lyskryds. En vellykket rute på 70 km bruger ca. 7.500 knuder.
-ASTAR_MAX_EXPANDED_UDEN = 15_000  # max afstand mellem snap-indekspunkter langs en kant
+ASTAR_MAX_EXPANDED_UDEN = 15_000
 
 
 def _arr(code: str, a: np.ndarray) -> array:
@@ -114,6 +114,8 @@ class Router:
         self._a_lat = _arr("d", np.radians(self.v_lat))
         # cos ved den nordligste bredde: øst-vest-afstande undervurderes da overalt
         self._h_cos = float(np.cos(np.radians(self.v_lat.max()))) if self.nv else 1.0
+        # sekunder pr. radian i heuristikken; 1 % margin til afrunding i kantlængderne
+        self._h_k = 0.99 * EARTH_R / VMAX_MS
 
         # KD-træ til snapping over alle geometripunkter plus fortættede punkter, så der
         # højst er SNAP_SPACING_M mellem to indekspunkter langs enhver kant
@@ -323,8 +325,7 @@ class Router:
         starts/ends: [(knude, omkostning, ...)]. Giver (omkostning, start-indeks, slutknude,
         knuderne fra start til slut) eller None, hvis loftet over udvidede knuder nås."""
         ptr, idx, w = self._a_ptr, self._a_idx, self._a_w[avoid]
-        lon, lat, cl = self._a_lon, self._a_lat, self._h_cos
-        k = 0.99 * EARTH_R / VMAX_MS  # 1 % margin til afrunding i kantlængderne
+        lon, lat, cl, k = self._a_lon, self._a_lat, self._h_cos, self._h_k
         targets = [(lon[n], lat[n]) for n, *_ in ends]
         ecost: dict[int, float] = {}
         for n, c, *_ in ends:
@@ -379,7 +380,11 @@ class Router:
         """A* når turen er kort, og (uden lyskryds) start og mål ligger på samme ø: så findes
         en rute uden lyskryds, og A* holder sig inden for øen. Skal ruten gennem lyskryds,
         udvider A* hele øen, fordi straffen ikke indgår i heuristikken; der er Dijkstra bedst."""
-        d = math.hypot((a[0] - b[0]) * self.coslat, a[1] - b[1]) * math.radians(1) * EARTH_R
+        # luftlinjen mellem de kanter, der er snappet til (ikke de indtastede punkter, som kan
+        # ligge langt fra vejnettet); en kantende er tæt nok til valget
+        ua, ub = self.e_u[sa.edge], self.e_u[sb.edge]
+        d = math.hypot((self.v_lon[ua] - self.v_lon[ub]) * self.coslat,
+                       self.v_lat[ua] - self.v_lat[ub]) * math.radians(1) * EARTH_R
         if d > ASTAR_MAX_M:
             return False
         if not avoid:
