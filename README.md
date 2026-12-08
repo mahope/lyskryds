@@ -12,19 +12,49 @@ To ting:
    Byerne fragmenteres af lyskryds; på landet og via motorvejene hænger store
    områder sammen.
 
+## Status
+
+- M0: skelet, Dockerfile og en "det virker"-side.
+
+## Kør det
+
+Lokalt (Python 3.14 via `uv`, Node 24 + pnpm 12):
+
+```sh
+uv sync                                  # API-afhængigheder
+(cd web && pnpm install && pnpm build)   # frontend -> web/dist
+uv run uvicorn api.main:app --port 8000  # API + statisk frontend på :8000
+```
+
+Frontend med hot reload: `cd web && pnpm dev` (proxyer `/api` og `/data` til :8000).
+
+Docker (ét image, multi-stage):
+
+```sh
+docker build -t lyskryds .
+docker run -p 8000:8000 lyskryds          # PORT kan sættes med -e PORT=...
+```
+
+Miljøvariabler:
+
+| Variabel     | Default            | Betydning                         |
+|--------------|--------------------|-----------------------------------|
+| `PORT`       | `8000`             | Port uvicorn lytter på            |
+| `DATA_DIR`   | `data/fyn`         | Mappe med præberegnede data       |
+| `STATIC_DIR` | `web/dist`         | Bygget frontend                   |
+
+Endpoints: `GET /api/health`, `GET /api/stats`, `GET /data/islands.geojson`,
+`GET /data/signals.geojson`.
+
 ## Data
 - Vejnet og lyskryds: OpenStreetMap (Geofabrik `denmark-latest.osm.pbf`).
   Lyskryds = OSM-noder med `highway=traffic_signals` på det kørbare vejnet.
-- Adressesøgning/geokodning: DAWA (Danmarks Adressers Web API, `dawa.aws.dk`) —
-  gratis, ingen nøgle.
 - Basemap: OpenFreeMap eller anden nøglefri MapLibre-style.
 
-## Teknik (arkitektur-forslag)
-- `pipeline/` — Python (pyosmium/osmium + networkx/scipy): parser pbf, bygger
-  routing-graf, markerer lyskryds-noder, beregner sammenhængskomponenter (øer),
-  eksporterer GeoJSON/MBTiles + en serialiseret graf.
-- `api/` — FastAPI: ruteberegning (Dijkstra med leksikografisk cost: først antal
-  lyskryds, så rejsetid) + DAWA-proxy. Serverer også det statiske frontend.
+## Teknik
+- `pipeline/` — Python (pyosmium + numpy/scipy/shapely): parser pbf, bygger
+  routing-graf, markerer lyskryds-noder, beregner sammenhængskomponenter (øer).
+- `api/` — FastAPI: ruteberegning + adressesøgning. Serverer også frontend og data.
 - `web/` — MapLibre GL JS (Vite): ø-kortet + to adressefelter + ruten.
 
 Deployes på `lyskryds.mahoje.dk` via Dokploy (håndteres af orchestratoren).

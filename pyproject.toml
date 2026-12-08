@@ -1,0 +1,21 @@
+[project]
+name = "lyskryds"
+version = "0.1.0"
+description = "Ruter uden lyskryds og Danmarks lyskryds-fri øer"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.165.2",
+    "uvicorn>=0.56.0",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+]
+
+[dependency-groups]
+pipeline = [
+    "osmium>=4.3.2",
+    "shapely>=2.2.0",
+]
+
+[tool.uv]
+package = false

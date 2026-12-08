@@ -1,0 +1,23 @@
+# --- 1: byg frontend ---
+FROM node:24-slim AS web
+WORKDIR /web
+RUN npm install -g pnpm@12.23.0
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
+# --- 2: runtime (FastAPI serverer API + statisk frontend + data) ---
+FROM python:3.14-slim
+COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /usr/local/bin/uv
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-dev --no-group pipeline
+COPY api/ ./api/
+COPY data/ ./data/
+COPY --from=web /web/dist ./web/dist
+ENV PORT=8000 DATA_DIR=/app/data/fyn STATIC_DIR=/app/web/dist PATH="/app/.venv/bin:$PATH"
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request;urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/health')"
+CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
