@@ -6,8 +6,9 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
-import { tileZoomFor, tilesFor } from "./tiles";
-import { fmtKm, isMobile, islandKm, mapPadding, nf, totals } from "./util";
+import { REGIONS } from "./regions";
+import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
+import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
 
 // Farver til de mindre øer. Nabo-øer har forskelligt indeks c (pipeline/greedy_colors).
 // Valgt så de kan skelnes med de almindelige former for farveblindhed, og uden rødt og
@@ -15,12 +16,11 @@ import { fmtKm, isMobile, islandKm, mapPadding, nf, totals } from "./util";
 const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4", "#8a5a2b", "#3d8f86"];
 const BIG_ISLAND = "#7d93b0";
 const STUB = "#a3a9b2";
-const FYN: [[number, number], [number, number]] = [[9.68, 54.73], [10.98, 55.62]];
 
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
-  bounds: location.hash ? undefined : FYN,
+  bounds: location.hash ? undefined : REGIONS.danmark.bounds,
   fitBoundsOptions: { padding: mapPadding(24) },
   hash: true,
   attributionControl: false,
@@ -44,6 +44,19 @@ export function setSheet(open: boolean) {
   toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
 }
 toggle.addEventListener("click", () => setSheet(body.hidden === true));
+
+// Hop til en region (#12); på mobil klappes panelet sammen, så kortet kan ses.
+const jumpList = document.getElementById("jump-list")!;
+for (const { name, bounds } of Object.values(REGIONS)) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = name;
+  b.addEventListener("click", () => {
+    if (isMobile()) setSheet(false);
+    map.fitBounds(bounds, { padding: mapPadding(24), animate: !reducedMotion() });
+  });
+  jumpList.append(b);
+}
 
 const isBig = ["==", ["get", "id"], 0];
 const isStub = ["==", ["get", "id"], -1];
@@ -124,7 +137,7 @@ map.on("load", async () => {
     showPopup(
       e.lngLat,
       p.id === 0 ? "Den store ø" : `Ø nr. ${nf.format(p.id + 1)} af ${nf.format(totals.islands)}`,
-      `${fmtKm(p.km)} vej, du kan køre rundt på uden lyskryds. Det er ${shareTxt} af Fyns veje.`,
+      `${fmtKm(p.km)} vej, du kan køre rundt på uden lyskryds. Det er ${shareTxt} af alle vejene på kortet.`,
       oplandButton(e.lngLat, p.km),
     );
   });
@@ -175,8 +188,9 @@ map.on("load", async () => {
   };
   let shown = "";
   let tileSeq = 0;
+  let levels: Levels = DEFAULT_LEVELS;
   async function refreshIslands() {
-    const z = tileZoomFor(map.getZoom());
+    const z = tileZoomFor(map.getZoom(), levels);
     const b = map.getBounds();
     const keys = z === null ? ["oversigt"]
       : tilesFor({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, z, existing);
@@ -197,8 +211,9 @@ map.on("load", async () => {
   try {
     const r = await fetch("/api/oer/indeks");
     if (!r.ok) throw new Error(String(r.status));
-    const idx = (await r.json()) as { km: number[]; fliser: Record<string, [number, number][]> };
+    const idx = (await r.json()) as { km: number[]; niveauer?: Levels; fliser: Record<string, [number, number][]> };
     idx.km.forEach((km, id) => islandKm.set(id, km));
+    if (idx.niveauer?.length) levels = idx.niveauer;
     for (const [z, list] of Object.entries(idx.fliser)) for (const [x, y] of list) existing.add(`${z}/${x}/${y}`);
     map.on("moveend", () => {
       clearTimeout(moveTimer);

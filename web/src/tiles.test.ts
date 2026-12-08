@@ -3,13 +3,22 @@ import { test } from "node:test";
 import { latToY, lonToX, tileZoomFor, tilesFor } from "./tiles.ts";
 
 test("niveau efter zoom", () => {
-  assert.equal(tileZoomFor(7.5), null);
-  assert.equal(tileZoomFor(9.99), null);
+  assert.equal(tileZoomFor(6), null);
+  assert.equal(tileZoomFor(7.99), null);
+  assert.equal(tileZoomFor(8), 9);
+  assert.equal(tileZoomFor(9.99), 9);
   assert.equal(tileZoomFor(10), 10);
   assert.equal(tileZoomFor(11), 10);
   assert.equal(tileZoomFor(11.99), 10);
   assert.equal(tileZoomFor(12), 11);
   assert.equal(tileZoomFor(17), 11);
+});
+
+test("niveauer fra serveren", () => {
+  const lv: [number, number | null][] = [[0, null], [10, 10], [12, 11]];
+  assert.equal(tileZoomFor(9, lv), null);
+  assert.equal(tileZoomFor(10.5, lv), 10);
+  assert.equal(tileZoomFor(13, lv), 11);
 });
 
 test("flise-koordinater som på serveren (Odense)", () => {

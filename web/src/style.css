@@ -111,13 +111,13 @@ input[aria-invalid="true"] { border-color: var(--error); }
 }
 .opland-bar[hidden] { display: none; }
 .opland-text { font-weight: 650; line-height: 1.35; }
-.opland-choices { display: flex; flex-wrap: wrap; gap: 6px; }
-.opland-choices button {
+.opland-choices, .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.opland-choices button, .chips button {
   min-height: 44px; padding: 0 14px; border-radius: 22px; cursor: pointer;
   border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-weight: 650;
 }
 .opland-choices button[hidden] { display: none; }
-.opland-choices button:hover { border-color: var(--ink); }
+.opland-choices button:hover, .chips button:hover { border-color: var(--ink); }
 .opland-choices button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .opland-choices .opland-close { margin-left: auto; border-color: transparent; color: var(--muted); }
 @media (min-width: 721px) {
@@ -254,6 +254,7 @@ body.has-route #about { display: none; }
 .hint { font-size: 14px; color: var(--muted) !important; margin: 0 !important; }
 
 .layer-toggle { margin-top: -8px; }
+.jump-h { margin: 0 0 8px; font-size: 14px; font-weight: 650; color: var(--muted); }
 .switch { display: inline-flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 44px; margin: 0; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .switch-track { width: 40px; height: 24px; border-radius: 12px; background: #b9bfc8; position: relative; flex: none; transition: background-color 150ms; }

@@ -1,7 +1,6 @@
 """Ø-laget i fliser med zoom-afhængig forenkling (#4, #8)."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,12 +9,16 @@ from fastapi.testclient import TestClient
 from api import main
 from api.tiles import LEVELS, TILE_ZOOMS, IslandTiles, clip, simplify, tile_bounds, tile_of
 
-ISLANDS = Path("data/fyn/islands.geojson")
-
 
 @pytest.fixture(scope="module")
 def tiles():
-    return IslandTiles(ISLANDS)
+    main.load_data()
+    return IslandTiles(main.ROUTER)
+
+
+def lines(tiles):
+    """Ø-lagets linjer: én pr. kant i grafen, i fuld opløsning."""
+    return [tiles.r.edge_coords(i) for i in range(len(tiles.owner))]
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +61,7 @@ def test_fuld_detalje_er_hele_vejnettet_uden_dubletter(tiles):
     z = LEVELS["fuld"].tile_z
     got = sum(length(line) for (x, y) in tiles.by_tile[z]
               for f in tiles.tile(z, x, y)["features"] for line in f["geometry"]["coordinates"])
-    assert got == pytest.approx(sum(length(ln) for ln in tiles.lines), rel=1e-6)
+    assert got == pytest.approx(sum(length(ln) for ln in lines(tiles)), rel=1e-6)
 
 
 def test_hver_linje_ligger_i_alle_fliser_den_beroerer(tiles):
@@ -69,14 +72,15 @@ def test_hver_linje_ligger_i_alle_fliser_den_beroerer(tiles):
         for key, idx in tiles.by_tile[z].items():
             for i in idx.tolist():
                 home.setdefault(i, set()).add(key)
-        assert len(home) == len(tiles.lines)
-        for i, ln in enumerate(tiles.lines):
+        all_lines = lines(tiles)
+        assert len(home) == len(all_lines)
+        for i, ln in enumerate(all_lines):
             x, y = tile_of(ln[:, 0], ln[:, 1], z)
             assert set(zip(x.tolist(), y.tolist())) <= home[i]
 
 
 def test_oversigten_er_mindre_og_fliser_holder_sig_inden_for_kanten(tiles):
-    orig = ISLANDS.read_bytes()
+    orig = json.dumps(tiles.collection(None, LEVELS["fuld"]), separators=(",", ":")).encode()
     over = json.dumps(tiles.overview(), separators=(",", ":")).encode()
     assert len(over) < len(orig) / 2
     assert any(f["properties"]["id"] == 0 for f in tiles.overview()["features"])
@@ -93,12 +97,16 @@ def test_endpoints(client):
     idx = client.get("/api/oer/indeks").json()
     assert idx["km"][0] > 6000
     assert set(idx["fliser"]) == {str(z) for z in TILE_ZOOMS}
+    assert idx["niveauer"] == [[0.0, None], [8.0, 9], [10.0, 10], [12.0, 11]]
     x, y = idx["fliser"]["11"][0]
     r = client.get(f"/api/oer/11/{x}/{y}", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/geo+json")
     assert r.json()["features"]
     assert client.get(f"/api/oer/11/{x}/{y}", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
     assert client.get("/api/oer/oversigt").json()["type"] == "FeatureCollection"
-    assert client.get("/api/oer/11/0/0").json()["features"] == []  # flise uden indhold
+    before = main._tile_cached.cache_info().currsize
+    for x in range(5):  # fliser uden indhold: tomme svar, der ikke fylder cachen
+        assert client.get(f"/api/oer/11/{x}/0").json()["features"] == []
+    assert main._tile_cached.cache_info().currsize == before
     assert client.get("/api/oer/12/1/1").status_code == 400
     assert client.get("/api/oer/9/600/1").status_code == 400

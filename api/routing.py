@@ -39,6 +39,12 @@ class Router:
         self.e_len = d["e_len"].astype(np.float64); self.e_time = d["e_time"].astype(np.float64)
         self.e_ow = d["e_ow"]
         self.e_island = d["e_island"] if "e_island" in d.files else None
+        # fra nyere pipeline-byg: øernes farveindeks, vejtype og vejnavne pr. kant
+        self.i_color = d["i_color"] if "i_color" in d.files else None
+        self.e_hw = d["e_hw"] if "e_hw" in d.files else None
+        self.hw_names = [str(x) for x in d["hw_names"]] if "hw_names" in d.files else []
+        self.e_name = d["e_name"] if "e_name" in d.files else None
+        self.names = d["names"] if "names" in d.files else None
         self.g_start = d["g_start"]; self.g_lon = d["g_lon"]; self.g_lat = d["g_lat"]
         self.nv = len(self.v_lon)
         self.lat0 = float(np.radians(np.mean(self.v_lat)))
@@ -50,7 +56,8 @@ class Router:
         self.v_island = np.full(self.nv, -1, dtype=np.int32)
         if self.e_island is not None:
             has = self.e_island >= 0
-            self.island_km = np.bincount(self.e_island[has], weights=self.e_len[has]) / 1000
+            self.island_km = (d["i_km"].astype(np.float64) if "i_km" in d.files
+                              else np.bincount(self.e_island[has], weights=self.e_len[has]) / 1000)
             for end in (self.e_u, self.e_v):
                 ok = has & ~self.v_signal[end].astype(bool)
                 self.v_island[end[ok]] = self.e_island[ok]
