@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -38,6 +39,20 @@ DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhol
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
 MAX_SNAP_M = 3000  # længere fra vejnettet end det ligger punktet uden for regionen
+
+
+def build_fingerprint() -> str:
+    """Kort hash af API-koden, frontendens index.html (peger på hashede assets) og dataenes
+    statistik. Ændres ved ethvert deploy med nyt indhold, så et live-tjek kan se, at den
+    nye version kører, og ikke kun at en version kører."""
+    h = hashlib.blake2b(digest_size=6)
+    for path in [*sorted((ROOT / "api").glob("*.py")), STATIC_DIR / "index.html", DATA_DIR / "stats.json"]:
+        if path.exists():
+            h.update(path.name.encode() + b"\0" + path.read_bytes())
+    return h.hexdigest()
+
+
+BUILD = build_fingerprint()
 
 
 def load_data() -> None:
@@ -162,8 +177,8 @@ def punkt(p: str = Query(..., description="lon,lat, fx et klik på kortet")):
 @app.get("/api/health")
 def health():
     if not READY:
-        return JSONResponse({"status": "loader"}, status_code=503)
-    return {"status": "ok", "region": STATS["region"] if STATS else None}
+        return JSONResponse({"status": "loader", "build": BUILD}, status_code=503)
+    return {"status": "ok", "region": STATS["region"] if STATS else None, "build": BUILD}
 
 
 @app.get("/api/stats")
