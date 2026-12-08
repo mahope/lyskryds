@@ -6,11 +6,12 @@ islands.geojson (3,6 MB, 52.000 linjer) hentes ikke længere i ét hug. Kortet h
 - fliser (web-mercator z/x/y) på mellemzoom med let forenkling,
 - fliser i fuld detalje, når man er zoomet ind.
 
-En linje ligger i alle fliser, dens udstrækning berører, så kortet kun skal hente de
-fliser, udsnittet dækker. Linjer over en flisekant kommer derfor med i begge fliser og
-tegnes oven i hinanden, hvilket ikke kan ses. Forenklingen er Douglas-Peucker med en
-tolerance på en halv pixel ved det højeste zoom, niveauet bruges til, og linjer kortere
-end tolerancen udelades (de ville fylde under en pixel).
+En linje ligger i alle fliser, dens udstrækning berører, og klippes ved flisekanten, så
+kortet kun skal hente de fliser, udsnittet dækker, og intet tegnes to gange (det ville
+ses, når en rute dæmper øerne). Forenklingen er Douglas-Peucker med en tolerance på en
+halv pixel ved det højeste zoom, niveauet bruges til, og linjer kortere end tolerancen
+udelades (de ville fylde under en pixel). Forenklingen sker på hele linjen før
+klipningen, så stykkerne i to nabofliser mødes præcis i kanten.
 """
 
 from __future__ import annotations
@@ -34,11 +35,11 @@ class Level:
     decimals: int
 
 
-# Kortet vælger niveau efter zoom (web/src/tiles.ts): < 9 oversigt, 9-11 fliser på z9,
-# 11-12 fliser på z10, >= 12 fliser på z11 i fuld detalje
+# Kortet vælger niveau efter zoom (web/src/tiles.ts): < 10 oversigt, 10-12 fliser på z10,
+# >= 12 fliser på z11 i fuld detalje. Oversigten dækker op til zoom 10, fordi hele Fyn
+# åbner omkring zoom 9,3 på en bred skærm.
 LEVELS = {
-    "oversigt": Level("oversigt", None, 9.0, 4),
-    "mellem": Level("mellem", 9, 11.0, 5),
+    "oversigt": Level("oversigt", None, 10.0, 4),
     "naer": Level("naer", 10, 12.0, 5),
     "fuld": Level("fuld", 11, math.inf, 6),
 }
@@ -51,6 +52,52 @@ def tile_of(lon: np.ndarray, lat: np.ndarray, z: int) -> tuple[np.ndarray, np.nd
     lr = np.radians(lat)
     y = np.floor((1.0 - np.log(np.tan(lr) + 1.0 / np.cos(lr)) / math.pi) / 2.0 * n).astype(np.int64)
     return np.clip(x, 0, n - 1), np.clip(y, 0, n - 1)
+
+
+def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
+    """(vest, syd, øst, nord) i grader for en web-mercator-flise."""
+    n = 2 ** z
+    lat = lambda yy: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * yy / n))))  # noqa: E731
+    return x / n * 360 - 180, lat(y + 1), (x + 1) / n * 360 - 180, lat(y)
+
+
+def clip(ln: np.ndarray, w: float, s: float, e: float, n: float) -> list[np.ndarray]:
+    """Klip en linje til rektanglet (Liang-Barsky pr. segment); sammenhængende stykker."""
+    if ln[:, 0].min() >= w and ln[:, 0].max() <= e and ln[:, 1].min() >= s and ln[:, 1].max() <= n:
+        return [ln]
+    out: list[list] = []
+    cur: list = []
+    for (x0, y0), (x1, y1) in zip(ln[:-1].tolist(), ln[1:].tolist()):
+        dx, dy = x1 - x0, y1 - y0
+        t0, t1 = 0.0, 1.0
+        ok = True
+        for p, q in ((-dx, x0 - w), (dx, e - x0), (-dy, y0 - s), (dy, n - y0)):
+            if p == 0:
+                if q < 0:
+                    ok = False
+                    break
+            else:
+                t = q / p
+                if p < 0:
+                    t0 = max(t0, t)
+                else:
+                    t1 = min(t1, t)
+        if not ok or t0 > t1:
+            if cur:
+                out.append(cur); cur = []
+            continue
+        a = (x0 + t0 * dx, y0 + t0 * dy)
+        b = (x0 + t1 * dx, y0 + t1 * dy)
+        if not cur:
+            cur = [a]
+        elif cur[-1] != a:
+            out.append(cur); cur = [a]
+        cur.append(b)
+        if t1 < 1.0:  # segmentet forlader rektanglet
+            out.append(cur); cur = []
+    if cur:
+        out.append(cur)
+    return [np.asarray(c) for c in out if len(c) >= 2]
 
 
 def tolerance_m(level: Level, lat: float) -> float:
@@ -75,10 +122,10 @@ def simplify(xy: np.ndarray, tol: float) -> np.ndarray:
         seg = q - p
         pts = xy[a + 1:b] - p
         l2 = float(seg @ seg)
-        if l2 == 0.0:
-            d = np.hypot(pts[:, 0], pts[:, 1])
-        else:
-            d = np.abs(pts[:, 0] * seg[1] - pts[:, 1] * seg[0]) / math.sqrt(l2)
+        # afstand til segmentet (ikke den uendelige linje), så punkter ud over enderne tæller
+        t = np.clip((pts @ seg) / l2, 0.0, 1.0) if l2 > 0 else np.zeros(len(pts))
+        diff = pts - t[:, None] * seg
+        d = np.hypot(diff[:, 0], diff[:, 1])
         i = int(np.argmax(d))
         if d[i] > tol:
             m = a + 1 + i
@@ -131,8 +178,10 @@ class IslandTiles:
     def _xy(self, ln: np.ndarray) -> np.ndarray:
         return np.column_stack([np.radians(ln[:, 0]) * self._coslat * EARTH_R, np.radians(ln[:, 1]) * EARTH_R])
 
-    def collection(self, idx: np.ndarray | None, level: Level) -> dict:
-        """FeatureCollection med én MultiLineString pr. ø for linjerne idx (None = alle)."""
+    def collection(self, idx: np.ndarray | None, level: Level,
+                   bounds: tuple[float, float, float, float] | None = None) -> dict:
+        """FeatureCollection med én MultiLineString pr. ø for linjerne idx (None = alle),
+        klippet til bounds (vest, syd, øst, nord), hvis givet."""
         idx = np.arange(len(self.lines)) if idx is None else idx
         tol = tolerance_m(level, self.lat0)
         groups: dict[int, list] = {}
@@ -143,7 +192,8 @@ class IslandTiles:
                 if float(np.hypot(*(xy.max(0) - xy.min(0)))) < tol:
                     continue  # under en pixel på dette niveau
                 ln = ln[simplify(xy, tol)]
-            groups.setdefault(int(self.owner[i]), []).append(np.round(ln, level.decimals).tolist())
+            for part in clip(ln, *bounds) if bounds is not None else [ln]:
+                groups.setdefault(int(self.owner[i]), []).append(np.round(part, level.decimals).tolist())
         return {"type": "FeatureCollection", "features": [
             {"type": "Feature", "properties": self.props[oid],
              "geometry": {"type": "MultiLineString", "coordinates": coords}}
@@ -155,4 +205,4 @@ class IslandTiles:
     def tile(self, z: int, x: int, y: int) -> dict:
         level = TILE_ZOOMS[z]
         idx = self.by_tile[z].get((x, y), np.zeros(0, dtype=np.int64))
-        return self.collection(idx, level)
+        return self.collection(idx, level, tile_bounds(z, x, y))

@@ -4,9 +4,8 @@ import { latToY, lonToX, tileZoomFor, tilesFor } from "./tiles.ts";
 
 test("niveau efter zoom", () => {
   assert.equal(tileZoomFor(7.5), null);
-  assert.equal(tileZoomFor(8.99), null);
-  assert.equal(tileZoomFor(9), 9);
-  assert.equal(tileZoomFor(10.99), 9);
+  assert.equal(tileZoomFor(9.99), null);
+  assert.equal(tileZoomFor(10), 10);
   assert.equal(tileZoomFor(11), 10);
   assert.equal(tileZoomFor(11.99), 10);
   assert.equal(tileZoomFor(12), 11);

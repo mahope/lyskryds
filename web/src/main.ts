@@ -159,9 +159,9 @@ map.on("load", async () => {
   const islandSrc = map.getSource("islands") as maplibregl.GeoJSONSource;
   const loaded = new Map<string, Promise<GeoJSON.Feature[]>>();
   const existing = new Set<string>();
-  const islandsFailed = () => {
-    document.querySelector(".hint")!.textContent = "Øerne kunne ikke hentes. Prøv at genindlæse siden.";
-  };
+  const hint = document.querySelector(".hint")!;
+  const hintText = hint.textContent;
+  const islandsFailed = () => { hint.textContent = "Øerne kunne ikke hentes. Prøv at flytte kortet eller genindlæse siden."; };
   const fetchTile = (key: string) => {
     let p = loaded.get(key);
     if (!p) {
@@ -181,13 +181,14 @@ map.on("load", async () => {
     const keys = z === null ? ["oversigt"]
       : tilesFor({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, z, existing);
     const sig = keys.join(",");
+    const my = ++tileSeq; // også når udsnittet allerede vises: en ældre hentning må ikke vinde
     if (sig === shown) return;
-    const my = ++tileSeq;
     try {
       const parts = await Promise.all(keys.map(fetchTile));
       if (my !== tileSeq) return; // kortet er flyttet videre imens
       islandSrc.setData({ type: "FeatureCollection", features: parts.flat() });
       shown = sig;
+      hint.textContent = hintText;
     } catch {
       if (my === tileSeq) islandsFailed();
     }

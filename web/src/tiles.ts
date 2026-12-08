@@ -1,10 +1,9 @@
 // Flise-matematik til ø-laget (#4, #8). Ingen DOM eller MapLibre, så den kan testes med node.
 
-/** Flise-zoom ud fra kortets zoom (som LEVELS i api/tiles.py): oversigt (null) under 9,
- * forenklede fliser på z9 til zoom 11 og på z10 til zoom 12, fuld detalje (z11) derover. */
+/** Flise-zoom ud fra kortets zoom (som LEVELS i api/tiles.py): oversigt (null) under 10,
+ * forenklede fliser på z10 til zoom 12, fuld detalje (z11) derover. */
 export function tileZoomFor(zoom: number): number | null {
-  if (zoom < 9) return null;
-  if (zoom < 11) return 9;
+  if (zoom < 10) return null;
   return zoom < 12 ? 10 : 11;
 }
 
@@ -21,7 +20,7 @@ export function latToY(lat: number, z: number): number {
 }
 
 /**
- * Fliserne, udsnittet dækker. En linje ligger i alle fliser, den berører (api/tiles.py), så
+ * Fliserne, udsnittet dækker. En linje ligger (klippet) i alle fliser, den berører (api/tiles.py), så
  * de giver alle linjer, der kan ses. Kun fliser i `existing` (dem med indhold) kommer med.
  */
 export function tilesFor(

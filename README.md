@@ -145,14 +145,15 @@ Endpoints:
   seneste 256 ruter holdes i en LRU-cache, så et gentaget kald (fx en delt rute-URL)
   svarer uden ny beregning. Svaret må caches en time (`Cache-Control`).
 - `GET /api/oer/oversigt`, `GET /api/oer/{z}/{x}/{y}` og `GET /api/oer/indeks`: ø-laget
-  i fliser (#4, #8), som kortet henter efter zoom. Under zoom 9 en forenklet oversigt
-  over hele regionen, ved zoom 9-11 web-mercator-fliser på z9 og ved 11-12 på z10, begge
-  forenklet med Douglas-Peucker til en halv pixel ved niveauets højeste zoom, og fra zoom
-  12 fliser på z11 i fuld detalje. En linje ligger i alle fliser, den berører, så kortet
-  kun henter de fliser, udsnittet dækker (linjer over en kant tegnes to gange, hvilket
-  ikke ses). `indeks` giver `{km, fliser}`: km vej pr. ø-id og fliserne med indhold.
-  Med brotli fylder oversigten 152 KB (mod 604 KB for hele `islands.geojson`), og et
-  udsnit på zoom 12 i Odense er 4 fliser på tilsammen ca. 200 KB. Fliserne laves ved
+  i fliser (#4, #8), som kortet henter efter zoom. Under zoom 10 en forenklet oversigt
+  over hele regionen, ved zoom 10-12 web-mercator-fliser på z10, begge forenklet med
+  Douglas-Peucker til en halv pixel ved niveauets højeste zoom, og fra zoom 12 fliser på
+  z11 i fuld detalje. En linje klippes ved flisekanten og ligger i alle fliser, den
+  berører, så kortet kun henter de fliser, udsnittet dækker, og intet tegnes to gange.
+  `indeks` giver `{km, fliser}`: km vej pr. ø-id (stumperne, id -1, er ikke én ø og er
+  ikke med) og fliserne med indhold. Med brotli fylder oversigten ca. 230 KB (mod 604 KB
+  for hele `islands.geojson`), og et udsnit på zoom 12 i Odense er 4 fliser på
+  tilsammen ca. 200 KB. Fliserne laves ved
   første kald og forvarmes efter opstart (`WARM_TILES=0` slår det fra)
 - `GET /data/islands.geojson`, `GET /data/signals.geojson` (også `HEAD`). Kortet bruger
   ikke længere `islands.geojson` direkte; `signals.geojson` er kun 36 KB og hentes hel
