@@ -6,6 +6,7 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
+import { setupSheet } from "./sheet";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -16,6 +17,8 @@ import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from
 const PALETTE = ["#e07b00", "#7b3fc4", "#0a8fb0", "#c2367a", "#a88400", "#2f55d4", "#8a5a2b", "#3d8f86"];
 const BIG_ISLAND = "#7d93b0";
 const STUB = "#a3a9b2";
+
+const setSheet = setupSheet();
 
 const map = new maplibregl.Map({
   container: "map",
@@ -34,16 +37,6 @@ map.addControl(new maplibregl.AttributionControl({ compact: true }), isMobile() 
 // Kilderne står også nederst i panelet.
 if (isMobile())
   map.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
-
-// Panelet kan klappes sammen på mobil, så kortet får hele skærmen.
-const toggle = document.getElementById("sheet-toggle") as HTMLButtonElement;
-const body = document.getElementById("panel-body")!;
-export function setSheet(open: boolean) {
-  body.hidden = !open;
-  toggle.setAttribute("aria-expanded", String(open));
-  toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
-}
-toggle.addEventListener("click", () => setSheet(body.hidden === true));
 
 // Hop til en region (#12); på mobil klappes panelet sammen, så kortet kan ses.
 const jumpList = document.getElementById("jump-list")!;
