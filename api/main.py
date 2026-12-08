@@ -40,6 +40,7 @@ TILES: IslandTiles | None = None
 READY = False  # først True, når data er loadet og routeren er varmet op
 DATA_FILES = ("signals.geojson",)  # øerne hentes som fliser fra /api/oer (#4, #8, #22)
 DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
+DATA_CACHE_LOCK = threading.Lock()
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
 WARM_TILES = os.environ.get("WARM_TILES", "1") != "0"  # forvarm ø-fliserne efter opstart (slås fra i tests)
@@ -58,6 +59,20 @@ def build_fingerprint() -> str:
 
 
 BUILD = build_fingerprint()
+
+
+def _data_cached(name: str) -> tuple[Encoded, str] | None:
+    """Del indlæsningen mellem opstartstråden og samtidige kald."""
+    with DATA_CACHE_LOCK:
+        cached = DATA_CACHE.get(name)
+        if cached is None:
+            path = DATA_DIR / name
+            if not path.exists():
+                return None
+            cached = (Encoded(path.read_bytes(), "application/geo+json", br_quality=BR_STATIC),
+                      formatdate(path.stat().st_mtime, usegmt=True))
+            DATA_CACHE[name] = cached
+        return cached
 
 
 def load_data() -> None:
@@ -81,12 +96,11 @@ def load_data() -> None:
         _tile_cached(None, 0, 0).variant("gzip")
     files = {}
     for name in DATA_FILES:
-        path = DATA_DIR / name
-        if path.exists():
-            enc = Encoded(path.read_bytes(), "application/geo+json", br_quality=BR_STATIC)
+        cached = _data_cached(name)
+        if cached is not None:
+            enc, _ = cached
             enc.variant("gzip")  # hurtig; brotli (sekunder) laves i baggrunden nedenfor
-            files[name] = (enc, formatdate(path.stat().st_mtime, usegmt=True))
-    DATA_CACHE.clear(); DATA_CACHE.update(files)
+            files[name] = cached
     _route_cached.cache_clear()
     _oe_cached.cache_clear()
     _indsigt_cached.cache_clear()
@@ -348,14 +362,9 @@ def data_file(request: Request, name: str):
     if name not in DATA_FILES:
         raise HTTPException(404)
     headers = {"Cache-Control": "public, max-age=3600"}
-    cached = DATA_CACHE.get(name)
+    cached = _data_cached(name)
     if cached is None:
-        path = DATA_DIR / name
-        if not path.exists():
-            raise HTTPException(404)
-        # Under opstart bruges samme validator som efter indlæsning af data.
-        cached = (Encoded(path.read_bytes(), "application/geo+json", br_quality=BR_STATIC),
-                  formatdate(path.stat().st_mtime, usegmt=True))
+        raise HTTPException(404)
     enc, last_modified = cached
     # brotli bruges først, når baggrundstråden har lavet den (ellers gzip)
     return respond(request, enc, {**headers, "Last-Modified": last_modified},

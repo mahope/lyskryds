@@ -221,8 +221,9 @@ Endpoints:
 
 Komprimering: `/api/rute`, `/api/oer/*` og `/data/*` sendes med brotli, når klienten accepterer
 det (`Accept-Encoding: br`), ellers gzip. Datafilerne komprimeres én gang ved
-opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Svarene har et ETag pr.
-kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
+opstart eller første kald: gzip med det samme og brotli (kvalitet 11) i baggrunden.
+Svarene deler en svag ETag på tværs af kodninger, og `If-None-Match` giver `304`.
+Øvrige JSON-svar over 1 KB gzippes.
 
 Browser-cache for frontenden: filerne i `assets/` har hash i navnet og sendes med
 `Cache-Control: public, max-age=31536000, immutable`. HTML-siderne sendes med `no-cache`,

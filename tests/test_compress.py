@@ -1,6 +1,8 @@
 """Brotli/gzip-komprimering, ETag/304 og LRU-cache på ruter (#5)."""
 
 import gzip
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import brotli
 import pytest
@@ -145,10 +147,39 @@ def test_data_under_opstart_genvalideres(client, monkeypatch):
     url = "/data/signals.geojson"
     ready = client.get(url, headers={"Accept-Encoding": "gzip"})
     monkeypatch.setattr(main, "DATA_CACHE", {})
-    first = client.get(url, headers={"Accept-Encoding": "gzip"})
-    assert first.headers["etag"] == ready.headers["etag"]
-    repeat = client.get(url, headers={"Accept-Encoding": "gzip", "If-None-Match": first.headers["etag"]})
+    reads = []
+    compressions = []
+    read_bytes = Path.read_bytes
+    compress = gzip.compress
+
+    def count_read(path):
+        if path == main.DATA_DIR / "signals.geojson":
+            reads.append(path)
+        return read_bytes(path)
+
+    def count_compress(*args, **kwargs):
+        compressions.append(1)
+        return compress(*args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_bytes", count_read)
+    monkeypatch.setattr(gzip, "compress", count_compress)
+    headers = {"Accept-Encoding": "gzip"}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(pool.map(lambda _: client.get(url, headers=headers), range(4)))
+    for first in responses:
+        assert first.status_code == 200
+        assert first.content == ready.content
+        assert first.headers["content-encoding"] == "gzip"
+        assert first.headers["etag"] == ready.headers["etag"]
+    repeat = client.get(url, headers={**headers, "If-None-Match": ready.headers["etag"]})
     assert repeat.status_code == 304 and repeat.content == b""
+    assert len(reads) == 1
+    assert len(compressions) == 1
+    main.load_data()
+    assert len(reads) == 1
+    after_load = client.get(url, headers=headers)
+    assert after_load.headers["etag"] == ready.headers["etag"]
+    assert after_load.content == ready.content
 
 
 def test_etag_paa_tvaers_af_kodninger(client):
