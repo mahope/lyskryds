@@ -161,11 +161,31 @@ map.once("load", async () => {
       "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.6, 11, 3.2, 15, 7],
     },
   });
+  // Tæthed af lyskryds på oversigtszoom (#26): tones ud, mens prikkerne tones ind
+  map.addLayer({
+    id: "signals-heat",
+    type: "heatmap",
+    source: "signals",
+    maxzoom: 10.5,
+    paint: {
+      "heatmap-weight": 1,
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 5, 0.5, 9, 1.4],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 5, 5, 9, 16],
+      // Ét rødt spor fra gennemsigtig til dyb signalrød, ikke regnbue
+      "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+        0, "rgba(212,42,47,0)", 0.15, "rgba(212,42,47,0.18)", 0.5, "rgba(212,42,47,0.5)",
+        0.85, "rgba(168,28,34,0.8)", 1, "rgba(120,18,24,0.9)"],
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 0.9, 10.5, 0],
+    },
+  });
   map.addLayer({
     id: "signals",
     type: "circle",
     source: "signals",
+    minzoom: 8,
     paint: {
+      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 10, 1],
+      "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 10, 1],
       "circle-color": "#d42a2f",
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2],
@@ -257,7 +277,7 @@ map.once("load", async () => {
   islandsToggle.addEventListener("change", () => {
     const v = islandsToggle.checked ? "visible" : "none";
     if (!islandsToggle.checked) opland.hide();
-    for (const l of ["islands", "island-sel", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
+    for (const l of ["islands", "island-sel", "signals-heat", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
   setupRoute(map, {

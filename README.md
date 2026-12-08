@@ -31,6 +31,11 @@ To ting:
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
   testene og til hurtig lokal udvikling. "Gå til" i panelet hopper til hele landet,
   Jylland, Fyn, Sjælland og øerne eller Bornholm (#12).
+- Tæthedslag (#26): på oversigtszoom (under ca. 10) viser et rødt heatmap, hvor lyskrydsene
+  klumper sig. Det toner over i de enkelte prikker ved zoom 8-10 og slås fra sammen med øerne.
+  Måling (software-rendering i headless Chrome, hele DK, træk i 4-6 s): 2,3 / 3,2 / 1,5 fps
+  ved zoom 6 / 7 / 8 mod 1,8 / 2,4 / 1,2 før, altså ingen målbar forskel (tallene siger
+  intet om en rigtig GPU).
 - M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
   nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
   for at se dens størrelse.
