@@ -21,16 +21,19 @@ def client(tmp_path_factory):
 
 
 def test_html_genvalideres(client):
-    for url in ("/", "/indsigt.html"):
+    for url in ("/", "/index.html", "/indsigt.html"):
         r = client.get(url)
         assert r.status_code == 200
         assert r.headers["cache-control"] == "no-cache"
+        repeat = client.get(url, headers={"If-None-Match": r.headers["etag"]})
+        assert repeat.status_code == 304 and repeat.content == b""
+        assert repeat.headers["cache-control"] == "no-cache"
 
 
 def test_hashede_assets_caches_for_altid(client):
     r = client.get("/assets/main-abc123.js")
     assert r.status_code == 200
-    assert "immutable" in r.headers["cache-control"]
+    assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
     r2 = client.get("/assets/main-abc123.js", headers={"If-None-Match": r.headers["etag"]})
     assert r2.status_code == 304 and "immutable" in r2.headers["cache-control"]
 

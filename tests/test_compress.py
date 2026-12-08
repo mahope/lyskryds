@@ -1,6 +1,8 @@
 """Brotli/gzip-komprimering, ETag/304 og LRU-cache på ruter (#5)."""
 
 import gzip
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import brotli
 import pytest
@@ -83,6 +85,10 @@ def test_rute_caches_og_komprimeres(client):
     info = main._route_cached.cache_info()
     assert (info.hits, info.misses) == (1, 1)
     assert r2.json() == r1.json()
+    repeat = client.get(url, headers={"Accept-Encoding": "br", "If-None-Match": r1.headers["etag"]})
+    assert repeat.status_code == 304 and repeat.content == b""
+    assert repeat.headers["vary"] == "Accept-Encoding"
+    assert repeat.headers["cache-control"] == "public, max-age=3600"
 
 
 def test_rute_fejl_caches_ikke(client):
@@ -96,3 +102,84 @@ def test_rute_fejl_caches_ikke(client):
 @pytest.mark.parametrize("bad", ["10.0", "a,b", "10,55,1", "nan,55", "inf,55"])
 def test_rute_ugyldige_koordinater(client, bad):
     assert client.get(f"/api/rute?fra={bad}&til={MIDDELFART}").status_code == 400
+
+
+@pytest.mark.parametrize("url", ["/data/signals.geojson", "/api/oer/oversigt",
+                                 "/api/oer/indeks", "/api/oer/11/0/0"])
+def test_data_etag_foelger_build(client, monkeypatch, url):
+    headers = {"Accept-Encoding": "gzip"}
+    first = client.get(url, headers=headers)
+    assert first.status_code == 200
+    assert main.BUILD in first.headers["etag"]
+    conditional = {**headers, "If-None-Match": first.headers["etag"]}
+    repeat = client.get(url, headers=conditional)
+    assert repeat.status_code == 304 and repeat.content == b""
+    assert repeat.headers["vary"] == "Accept-Encoding"
+    assert repeat.headers["cache-control"] == "public, max-age=3600"
+    monkeypatch.setattr(main, "BUILD", "nyt-build")
+    changed = client.get(url, headers=conditional)
+    assert changed.status_code == 200
+    assert changed.headers["etag"] != first.headers["etag"]
+
+
+def test_oe_etag(client):
+    url = f"/api/oe?p={NYBORG}"
+    first = client.get(url, headers={"Accept-Encoding": "br"})
+    assert first.status_code == 200
+    repeat = client.get(url, headers={"Accept-Encoding": "br", "If-None-Match": first.headers["etag"]})
+    assert repeat.status_code == 304 and repeat.content == b""
+    assert repeat.headers["vary"] == "Accept-Encoding"
+    assert repeat.headers["cache-control"] == "no-cache"
+    assert client.get(url, headers={"If-None-Match": '"forkert"'}).status_code == 200
+
+
+def test_data_under_opstart_genvalideres(client, monkeypatch):
+    url = "/data/signals.geojson"
+    ready = client.get(url, headers={"Accept-Encoding": "gzip"})
+    monkeypatch.setattr(main, "DATA_CACHE", {})
+    reads = []
+    compressions = []
+    read_bytes = Path.read_bytes
+    compress = gzip.compress
+
+    def count_read(path):
+        if path == main.DATA_DIR / "signals.geojson":
+            reads.append(path)
+        return read_bytes(path)
+
+    def count_compress(*args, **kwargs):
+        compressions.append(1)
+        return compress(*args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_bytes", count_read)
+    monkeypatch.setattr(gzip, "compress", count_compress)
+    headers = {"Accept-Encoding": "gzip"}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(pool.map(lambda _: client.get(url, headers=headers), range(4)))
+    for first in responses:
+        assert first.status_code == 200
+        assert first.content == ready.content
+        assert first.headers["content-encoding"] == "gzip"
+        assert first.headers["etag"] == ready.headers["etag"]
+    repeat = client.get(url, headers={**headers, "If-None-Match": ready.headers["etag"]})
+    assert repeat.status_code == 304 and repeat.content == b""
+    assert len(reads) == 1
+    assert len(compressions) == 1
+    main.load_data()
+    assert len(reads) == 1
+    after_load = client.get(url, headers=headers)
+    assert after_load.headers["etag"] == ready.headers["etag"]
+    assert after_load.content == ready.content
+
+
+def test_etag_paa_tvaers_af_kodninger(client):
+    url = "/data/signals.geojson"
+    first = client.get(url, headers={"Accept-Encoding": "gzip"})
+    # Samme indhold med forskellige kodninger må kun dele en svag validator.
+    assert first.headers["etag"].startswith("W/")
+    br = client.get(url, headers={"Accept-Encoding": "br"})
+    assert br.headers["content-encoding"] == "br"
+    assert br.headers["etag"] == first.headers["etag"]
+    repeat = client.get(url, headers={"Accept-Encoding": "br", "If-None-Match": first.headers["etag"]})
+    assert repeat.status_code == 304 and repeat.content == b""
+    assert repeat.headers["vary"] == "Accept-Encoding"

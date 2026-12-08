@@ -48,21 +48,18 @@ class Encoded:
     def has(self, encoding: str) -> bool:
         return encoding == "identity" or encoding in self._variants
 
-    def etag(self, encoding: str) -> str:
-        """Stærkt ETag pr. repræsentation (hver kodning er sine egne bytes)."""
-        return f'"{self.digest}"' if encoding == "identity" else f'"{self.digest}-{encoding}"'
+    def etag(self, fingerprint: str = "") -> str:
+        """Svag validator: samme indhold uanset gzip, brotli eller rå bytes."""
+        prefix = f"{fingerprint}-" if fingerprint else ""
+        return f'W/"{prefix}{self.digest}"'
 
-    def matches(self, if_none_match: str | None) -> bool:
-        """Matcher If-None-Match nogen af svarets repræsentationer? (W/ fra proxyer ignoreres)"""
+    def matches(self, if_none_match: str | None, fingerprint: str = "") -> bool:
         if not if_none_match:
             return False
         if if_none_match.strip() == "*":
             return True
-        for tag in if_none_match.split(","):
-            tag = tag.strip().removeprefix("W/").strip('"')
-            if tag.split("-")[0] == self.digest:
-                return True
-        return False
+        tag = self.etag(fingerprint).removeprefix("W/")
+        return any(part.strip().removeprefix("W/") == tag for part in if_none_match.split(","))
 
 
 def accepted(header: str | None) -> set[str]:
@@ -99,10 +96,10 @@ def choose(request: Request, enc: Encoded, lazy_br: bool = True) -> str:
 
 
 def respond(request: Request, enc: Encoded, headers: dict[str, str] | None = None,
-            lazy_br: bool = True) -> Response:
+            lazy_br: bool = True, fingerprint: str = "") -> Response:
     encoding = choose(request, enc, lazy_br)
-    h = {"ETag": enc.etag(encoding), "Vary": "Accept-Encoding", **(headers or {})}
-    if enc.matches(request.headers.get("if-none-match")):
+    h = {"ETag": enc.etag(fingerprint), "Vary": "Accept-Encoding", **(headers or {})}
+    if enc.matches(request.headers.get("if-none-match"), fingerprint):
         return Response(status_code=304, headers=h)
     if encoding != "identity":
         h["Content-Encoding"] = encoding
