@@ -36,6 +36,7 @@ class Router:
         self.e_u = d["e_u"].astype(np.int64); self.e_v = d["e_v"].astype(np.int64)
         self.e_len = d["e_len"].astype(np.float64); self.e_time = d["e_time"].astype(np.float64)
         self.e_ow = d["e_ow"]
+        self.e_island = d["e_island"] if "e_island" in d.files else None
         self.g_start = d["g_start"]; self.g_lon = d["g_lon"]; self.g_lat = d["g_lat"]
         self.nv = len(self.v_lon)
         self.lat0 = float(np.radians(np.mean(self.v_lat)))
@@ -184,12 +185,20 @@ class Router:
 
         sig_nodes = [n for n in path_nodes if self.v_signal[n]]
         # lyskryds = antal skift ind i en ny klynge af signalnoder langs ruten
+        # og ét kortpunkt pr. passeret lyskryds (midt i klyngens noder på ruten)
         lyskryds = 0; last = -2
+        groups: list[list[int]] = []
         for n in sig_nodes:
             cl = int(self.v_cluster[n])
             if cl != last:
                 lyskryds += 1
                 last = cl
+                groups.append([])
+            groups[-1].append(n)
+        kryds = [[round(float(np.mean(self.v_lon[g])), 6), round(float(np.mean(self.v_lat[g])), 6)]
+                 for g in groups]
+        oe = ([int(self.e_island[ea]), int(self.e_island[eb])]
+              if self.e_island is not None else None)
         signal_pts = [[float(self.v_lon[n]), float(self.v_lat[n])] for n in sig_nodes]
         # fjern dubletpunkter
         dedup = [coords[0]] if coords else []
@@ -202,6 +211,8 @@ class Router:
             "lyskryds": lyskryds,
             "lyskrydsnoder": len(sig_nodes),
             "lyskryds_punkter": signal_pts,
+            "lyskryds_kryds": kryds,
+            "oe": oe,
             "geometri": {"type": "LineString",
                          "coordinates": [[round(x, 6), round(y, 6)] for x, y in dedup]},
             "snap_m": [round(sa.dist_m, 1), round(sb.dist_m, 1)],

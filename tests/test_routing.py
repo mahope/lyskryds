@@ -54,3 +54,12 @@ def test_minimum_count_when_unavoidable(tmp_path):
     uden = r.route(A, B, avoid=True)
     assert uden["lyskryds"] == 1
     assert uden["distance_m"] < 1500
+
+
+def test_one_point_per_junction_and_islands(tmp_path):
+    r = make_graph(tmp_path, signal_on_short=True)
+    normal = r.route(A, B, avoid=False)
+    assert normal["lyskryds_kryds"] == [[10.01, 55.0]]
+    assert normal["oe"] == [0, 0]
+    uden = r.route(A, B, avoid=True)
+    assert uden["lyskryds_kryds"] == []
