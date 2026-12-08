@@ -1,0 +1,61 @@
+/* Indsigt-siden (#20): en almindelig, rullende side med kortets farver og skrift. */
+@import "./tokens.css";
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); }
+a { color: inherit; text-underline-offset: 2px; }
+a:hover { color: var(--go-dark); }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+
+.page { max-width: 880px; margin: 0 auto; padding: 24px 20px 64px; }
+.back { margin: 0 0 24px; font-weight: 650; }
+.back a { display: inline-flex; align-items: center; min-height: 44px; }
+h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.1; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+.lead { margin: 0 0 24px; max-width: 62ch; font-size: 18px; color: var(--ink-2); }
+section { margin-top: 40px; }
+.note { margin: 0 0 12px; max-width: 64ch; color: var(--muted); font-size: 15px; }
+.method { margin-top: 40px; }
+.error { margin-top: 24px; padding: 12px 16px; border-radius: var(--radius); background: var(--error-wash); color: var(--error); }
+
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; }
+.key > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.key dt { font-size: 14px; color: var(--muted); }
+.key dd { margin: 2px 0 0; font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+thead th { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom-color: var(--line-strong); }
+tbody th { font-weight: 600; }
+/* navnet bliver stående, når en bred tabel rulles vandret */
+tbody th, thead th:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+tbody tr:hover th { background: var(--wash); }
+.num { text-align: right; }
+tbody tr:hover { background: var(--wash); }
+
+.bar { display: inline-grid; grid-template-columns: 96px auto; align-items: center; gap: 8px; justify-content: end; }
+.bar-fill { height: 10px; border-radius: 5px; background: var(--signal); justify-self: start; }
+.bar::before { content: ""; grid-row: 1; grid-column: 1; height: 10px; border-radius: 5px; background: var(--wash); }
+.bar-fill { grid-row: 1; grid-column: 1; }
+.bar-label { grid-row: 1; grid-column: 2; min-width: 3.5em; text-align: right; }
+
+.islands { margin: 0; padding-left: 1.6em; }
+.islands li { padding: 4px 0; }
+
+.all summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.all summary::-webkit-details-marker { display: none; }
+.all summary::after { content: "▾" / ""; color: var(--muted); transition: transform 0.15s; }
+.all[open] summary::after { transform: rotate(180deg); }
+.all summary h2 { margin: 0; }
+
+@media (max-width: 600px) {
+  h1 { font-size: 32px; }
+  .page { padding: 16px 16px 48px; }
+  .bar { grid-template-columns: 56px auto; }
+  .minor { display: none; }
+  th, td { padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .all summary::after { transition: none; }
+}
