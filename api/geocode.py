@@ -139,6 +139,15 @@ class AddressIndex:
         tekst, alon, alat = self._query("SELECT tekst, lon, lat FROM addr WHERE id = ?", (int(i) + 1,))[0]
         return {"tekst": tekst, "lon": alon, "lat": alat, "afstand_m": round(float(d), 1)}
 
+    def districts(self, lon: np.ndarray, lat: np.ndarray) -> list[str]:
+        """Postdistrikt ("5000 Odense C") for den nærmeste adresse til hvert punkt."""
+        if self._tree is None:
+            return [""] * len(lon)
+        _, idx = self._tree.query(self._xy(np.asarray(lon), np.asarray(lat)))
+        labels = np.array([r[0] for r in self._query("SELECT postcode || ' ' || city FROM addr ORDER BY id")],
+                          dtype=object)
+        return labels[np.asarray(idx)].tolist()
+
     def __len__(self) -> int:
         return self._n
 
