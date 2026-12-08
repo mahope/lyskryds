@@ -24,6 +24,7 @@ from api.compress import BR_STATIC, Encoded, respond
 from api.geocode import AddressIndex
 from api.insight import compute as compute_insight
 from api.routing import Router
+from api.security import SecurityMiddleware
 from api.tiles import TILE_ZOOMS, IslandTiles
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -130,6 +131,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Lyskryds", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
+app.add_middleware(SecurityMiddleware)
 
 
 @app.get("/api/adresser")
@@ -143,6 +145,9 @@ def _parse_lonlat(s: str) -> tuple[float, float]:
     parts = [float(x) for x in s.split(",")]
     if len(parts) != 2 or not all(map(math.isfinite, parts)):
         raise ValueError(s)
+    # Hele Danmark inklusive Bornholm, med lidt plads ved kysterne.
+    if not (7.9 <= parts[0] <= 15.3 and 54.5 <= parts[1] <= 57.9):
+        raise HTTPException(422, "Koordinaterne ligger uden for Danmark")
     return round(parts[0], ROUTE_DECIMALS), round(parts[1], ROUTE_DECIMALS)
 
 
