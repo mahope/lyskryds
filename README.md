@@ -90,7 +90,10 @@ Miljøvariabler:
 | `STATIC_DIR` | `web/dist`         | Bygget frontend                   |
 
 Endpoints:
-- `GET /api/health`, `GET /api/stats`
+- `GET /api/health`: `503` mens grafen loades og routeren varmes op ved opstart, `200`
+  når den er klar (første rute er derfor lige så hurtig som de efterfølgende;
+  Docker-HEALTHCHECK følger den)
+- `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
   `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
