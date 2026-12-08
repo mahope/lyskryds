@@ -73,14 +73,14 @@ class Router:
     def _snap_points(self) -> tuple[np.ndarray, np.ndarray]:
         xy = self._xy(self.g_lon, self.g_lat)
         n_edges = len(self.e_u)
-        pt_edge = np.repeat(np.arange(n_edges), np.diff(self.g_start))
+        pt_edge = np.repeat(np.arange(n_edges, dtype=np.int32), np.diff(self.g_start))
         # segmenter: punkt i -> i+1 inden for samme kant
         same = pt_edge[:-1] == pt_edge[1:]
         a, b, seg_edge = xy[:-1][same], xy[1:][same], pt_edge[:-1][same]
         k = np.maximum(np.ceil(np.sqrt(((b - a) ** 2).sum(1)) / SNAP_SPACING_M).astype(np.int64), 1)
         # punkter ved t = j/k for j = 1..k-1 (endepunkterne er allerede med)
         extra = k - 1
-        seg_idx = np.repeat(np.arange(len(k)), extra)
+        seg_idx = np.repeat(np.arange(len(k), dtype=np.int32), extra)
         j = np.arange(extra.sum()) - np.repeat(np.cumsum(extra) - extra, extra) + 1
         t = (j / k[seg_idx])[:, None]
         dense = a[seg_idx] + (b[seg_idx] - a[seg_idx]) * t
