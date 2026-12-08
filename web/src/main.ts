@@ -184,8 +184,8 @@ map.once("load", async () => {
     source: "signals",
     minzoom: 8,
     paint: {
-      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 10, 1],
-      "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 10, 1],
+      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.25, 10, 1],
+      "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.25, 10, 1],
       "circle-color": "#d42a2f",
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2],
