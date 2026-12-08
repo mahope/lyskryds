@@ -359,7 +359,7 @@ export function setupRoute(
     b.addEventListener("click", () => setPicking(picking === b.dataset.pick ? null : (b.dataset.pick as Key)));
   cancelBtn.addEventListener("click", () => setPicking(null));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && picking) setPicking(null);
+    if (e.key === "Escape" && picking && !document.querySelector("dialog[open]")) setPicking(null);
   });
   // En markør sat fra kortet hører til feltets værdi; skrives der i feltet, fjernes den
   for (const k of ["fra", "til"] as const)

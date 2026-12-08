@@ -359,4 +359,5 @@ body.has-route #about { display: none; }
 #shortcut-help dl { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; margin: 16px 0 24px; }
 #shortcut-help dd { margin: 0; }
 #shortcut-help kbd { display: inline-block; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--wash); }
+#shortcut-help .check { margin-bottom: 16px; }
 #shortcut-help button { width: 100%; }

@@ -53,9 +53,22 @@ export function setSheet(open: boolean) {
 toggle.addEventListener("click", () => setSheet(body.hidden === true));
 
 const help = document.getElementById("shortcut-help") as HTMLDialogElement;
-document.getElementById("shortcut-open")!.addEventListener("click", () => help.showModal());
+const shortcutOpen = document.getElementById("shortcut-open")!;
+const shortcutEnabled = document.getElementById("shortcut-enabled") as HTMLInputElement;
+const shortcutPreference = "lyskryds:shortcuts";
+try { shortcutEnabled.checked = localStorage.getItem(shortcutPreference) !== "off"; } catch { /* Lager kan være blokeret. */ }
+const updateShortcutHint = () => {
+  if (shortcutEnabled.checked) shortcutOpen.setAttribute("aria-keyshortcuts", "?");
+  else shortcutOpen.removeAttribute("aria-keyshortcuts");
+};
+updateShortcutHint();
+shortcutEnabled.addEventListener("change", () => {
+  updateShortcutHint();
+  try { localStorage.setItem(shortcutPreference, shortcutEnabled.checked ? "on" : "off"); } catch { /* Gælder stadig på siden. */ }
+});
+shortcutOpen.addEventListener("click", () => help.showModal());
 document.addEventListener("keydown", (e) => {
-  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || help.open) return;
+  if (!shortcutEnabled.checked || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || help.open) return;
   const target = e.target;
   if (target instanceof HTMLElement &&
       (target.isContentEditable || target.closest("input, textarea, select"))) return;
