@@ -24,6 +24,14 @@ const map = new maplibregl.Map({
   fitBoundsOptions: { padding: mapPadding(24) },
   hash: true,
   attributionControl: false,
+  locale: {
+    "Map.Title": "Kort",
+    "NavigationControl.ZoomIn": "Zoom ind",
+    "NavigationControl.ZoomOut": "Zoom ud",
+    "AttributionControl.ToggleAttribution": "Vis eller skjul kortets kilder",
+    "Popup.Close": "Luk kortets infoboks",
+    "Marker.Title": "Kortmarkør",
+  },
   dragRotate: false,
   pitchWithRotate: false,
 });
@@ -44,6 +52,17 @@ export function setSheet(open: boolean) {
   toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
 }
 toggle.addEventListener("click", () => setSheet(body.hidden === true));
+const panel = document.getElementById("panel")!;
+document.querySelector(".skip-link")!.addEventListener("click", (e) => {
+  e.preventDefault(); // #panel må ikke overskrive kortets position i URL'en
+  setSheet(true);
+  panel.focus();
+  panel.scrollTop = 0;
+});
+const masthead = panel.querySelector(".masthead")!;
+new ResizeObserver(() => {
+  panel.style.setProperty("--masthead-height", `${masthead.getBoundingClientRect().height}px`);
+}).observe(masthead);
 
 // Hop til en region (#12); på mobil klappes panelet sammen, så kortet kan ses.
 const jumpList = document.getElementById("jump-list")!;
@@ -52,7 +71,10 @@ for (const { name, bounds } of Object.values(REGIONS)) {
   b.type = "button";
   b.textContent = name;
   b.addEventListener("click", () => {
-    if (isMobile()) setSheet(false);
+    if (isMobile()) {
+      setSheet(false);
+      toggle.focus();
+    }
     map.fitBounds(bounds, { padding: mapPadding(24), animate: !reducedMotion() });
   });
   jumpList.append(b);

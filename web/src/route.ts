@@ -3,6 +3,7 @@ import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plura
 import { gpxFilename, routeGpx } from "./gpx";
 import { type IslandInfo, islandText } from "./island";
 import { directionsHtml, type Step } from "./directions";
+import { routeAnnouncement } from "./route-announcement";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -274,6 +275,7 @@ export function setupRoute(
   const form = document.getElementById("route-form") as HTMLFormElement;
   const go = document.getElementById("go") as HTMLButtonElement;
   const result = document.getElementById("result")!;
+  const routeStatus = document.getElementById("route-status")!;
   // "Undgå motorvej" (#19): ruterne beregnes uden motorveje og -ramper
   const avoidMw = document.getElementById("avoid-motorway") as HTMLInputElement;
   const fields = { fra: new AddressField("fra"), til: new AddressField("til") };
@@ -433,6 +435,7 @@ export function setupRoute(
     dimIslands(null);
     document.body.classList.remove("has-route");
     result.replaceChildren();
+    routeStatus.textContent = "";
     const url = new URL(location.href);
     url.search = "";
     history.replaceState(null, "", url);
@@ -457,8 +460,9 @@ export function setupRoute(
     }
     busy = true;
     go.setAttribute("aria-busy", "true");
+    routeStatus.textContent = "Beregner ruten…";
     const slow = window.setTimeout(() => {
-      result.innerHTML = `<p class="loading-row"><span class="spinner"></span>Beregner ruten uden lyskryds og den hurtigste rute…</p>`;
+      result.innerHTML = `<p class="loading-row"><span class="spinner" aria-hidden="true"></span>Beregner ruten uden lyskryds og den hurtigste rute…</p>`;
     }, 200);
     try {
       const mw = avoidMw.checked ? "&undgaa=motorvej" : "";
@@ -472,6 +476,7 @@ export function setupRoute(
       show(d, a, b);
     } catch (e) {
       window.clearTimeout(slow);
+      routeStatus.textContent = "";
       const msg = (e as Error).message;
       result.innerHTML = `<p class="alert" role="alert"><strong>Ingen rute fundet</strong>${esc(
         msg === "Failed to fetch" ? "Der er ingen forbindelse til serveren. Prøv igen om lidt." : msg,
@@ -504,7 +509,7 @@ export function setupRoute(
     const bounds = new maplibregl.LngLatBounds();
     for (const c of [...u.geometri.coordinates, ...(same ? [] : n.geometri.coordinates)]) bounds.extend(c as [number, number]);
     bounds.extend([a.lon, a.lat]).extend([b.lon, b.lat]);
-    const fit = () => map.fitBounds(bounds, { padding: mapPadding(56), maxZoom: 15.5, duration: reducedMotion() ? 0 : 900 });
+    const fit = () => map.fitBounds(bounds, { padding: mapPadding(56), maxZoom: 15.5, animate: !reducedMotion(), duration: 900 });
 
     const url = new URL(location.href);
     url.searchParams.set("fra", `${a.lon},${a.lat}`);
@@ -521,7 +526,11 @@ export function setupRoute(
       `<div class="actions"><button type="button" class="btn-secondary" data-act="new">Ny rute</button>` +
       `<button type="button" class="btn-secondary" data-act="share">Kopiér link</button>` +
       `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>`;
-    result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    routeStatus.textContent = routeAnnouncement(u);
+    // Tastaturfokus skal blive synligt efter beregningen; resultatet ligger lige efter formularen.
+    if (!document.activeElement?.matches(":focus-visible")) {
+      result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    }
     fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
 
