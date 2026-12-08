@@ -252,6 +252,7 @@ body.has-route #about { display: none; }
 .key-small { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #e07b00 0 33%, #7b3fc4 33% 66%, #0a8fb0 66%); }
 .key-stub { height: 2px; background: #a3a9b2; }
 .key-signal { width: 28px; height: 12px; background: radial-gradient(circle, var(--signal) 0 4px, #fff 4px 6px, transparent 6px); filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.5)); }
+.key-heat { height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgb(212 42 47 / 0.15), rgb(212 42 47 / 0.6), #781218); }
 .key-ring { width: 28px; height: 14px; background: radial-gradient(circle, #fff 0 3.5px, var(--signal) 3.5px 6.5px, transparent 7px); }
 .legend-route { margin: -4px 0 0; }
 .hint { font-size: 14px; color: var(--muted) !important; margin: 0 !important; }
