@@ -13,7 +13,7 @@ To ting:
    områder sammen.
 
 ## Status
-- Installér Lyskryds som app; den åbner også uden net med en besked om, at kort og ruter kræver internet.
+- Installér Lyskryds som app; den åbner også uden net med en besked om, at kort og ruter kræver internet. Prøv igen genindlæser den aktuelle side.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).

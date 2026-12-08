@@ -14,9 +14,9 @@
       img { width: 64px; height: 64px; }
       h1 { font-size: 1.5rem; line-height: 1.2; margin: 16px 0 8px; }
       p { color: #59616e; }
-      a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px;
-        background: #0a7a45; color: white; border-radius: 10px; font-weight: 600; text-decoration: none; }
-      a:focus-visible { outline: 3px solid #14171c; outline-offset: 3px; }
+      button { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px;
+        background: #0a7a45; color: white; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #14171c; outline-offset: 3px; }
     </style>
   </head>
   <body>
@@ -24,7 +24,7 @@
       <img src="/icons/lyskryds.svg" alt="" />
       <h1>Du er uden netforbindelse</h1>
       <p>Lyskryds er klar, men kort, adresser og ruteberegning kræver internet. Prøv igen, når du har forbindelse.</p>
-      <a href="/">Prøv igen</a>
+      <button type="button" onclick="location.reload()">Prøv igen</button>
     </main>
   </body>
 </html>
