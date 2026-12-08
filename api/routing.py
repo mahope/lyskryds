@@ -191,7 +191,7 @@ class Router:
             reach = span if self.e_time[e0] <= 0 else min(span, limit / self.e_time[e0])
             f1 = s.frac + (reach if f_end > s.frac else -reach)
             if reach > 0:
-                lines.append(self._partial(e0, s.frac, f1).tolist()); km += reach * self.e_len[e0] / 1000
+                lines.append(np.round(self._partial(e0, s.frac, f1), 5).tolist()); km += reach * self.e_len[e0] / 1000
         dist = np.full(self.nv, np.inf)
         if starts:
             # én søgning pr. start (få knuder), min over starter inkl. startomkostning
@@ -213,7 +213,7 @@ class Router:
                 parts = [(f0, f1) for f0, f1, f in ((0.0, fa[e], fa[e]), (1.0, 1.0 - fb[e], fb[e])) if f > 0]
             for f0, f1 in parts:
                 coords = self.edge_coords(e) if (f0, f1) == (0.0, 1.0) else self._partial(e, f0, f1)
-                lines.append(np.round(coords, 6).tolist())
+                lines.append(np.round(coords, 5).tolist())
                 km += abs(f1 - f0) * self.e_len[e] / 1000
             n_edges += 1
         isl = int(self.e_island[e0]) if self.e_island is not None else None

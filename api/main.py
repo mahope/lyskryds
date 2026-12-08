@@ -77,6 +77,7 @@ def load_data() -> None:
     DATA_CACHE.clear(); DATA_CACHE.update(files)
     _route_cached.cache_clear()
     _oe_cached.cache_clear()
+    _opland_cached.cache_clear()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
     threading.Thread(target=_brotli_data, args=(files,), daemon=True, name="brotli-data").start()
@@ -193,6 +194,41 @@ def oe(p: str = Query(..., description="lon,lat, fx en valgt adresse")):
     if info["snap_m"] > MAX_SNAP_M:
         raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
     return dict(info)  # kopi, så cachen aldrig ændres udefra
+
+
+OPLAND_MINUTTER = (5, 10, 20, 30)
+OPLAND_HELE_OE_MAX_KM = 2000  # "hele øen" kun for øer, der kan tegnes i ét hug
+
+
+@lru_cache(maxsize=64)
+def _opland_cached(lon: float, lat: float, minutter: int | None) -> Encoded:
+    if minutter is None:
+        info = _oe_cached(lon, lat)
+        if info["oe"] >= 0 and info["km"] > OPLAND_HELE_OE_MAX_KM:
+            raise HTTPException(422, "Øen er for stor til at vise hele; vælg et tidsloft")
+    r = ROUTER.reachable(lon, lat, None if minutter is None else minutter * 60)
+    if r["snap_m"] > MAX_SNAP_M:
+        raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
+    body = {"type": "Feature",
+            "geometry": {"type": "MultiLineString", "coordinates": r["lines"]},
+            "properties": {"minutter": minutter, "km": r["km"], "kanter": r["kanter"],
+                           "oe": r["oe"], "snap_m": r["snap_m"]}}
+    return Encoded(json.dumps(body, separators=(",", ":")).encode("utf-8"), "application/geo+json")
+
+
+@app.get("/api/opland")
+def opland(request: Request, p: str = Query(..., description="lon,lat"),
+           min: int | None = Query(None, description="tidsloft i minutter (5, 10, 20, 30); udeladt = hele øen")):
+    """Vejene, man kan nå fra punktet uden at køre gennem et lyskryds (isokron, #18)."""
+    if ROUTER is None:
+        raise HTTPException(503, "Routing-graf mangler")
+    try:
+        lon, lat = _parse_lonlat(p)
+    except ValueError:
+        raise HTTPException(400, "p skal være 'lon,lat'")
+    if min is not None and min not in OPLAND_MINUTTER:
+        raise HTTPException(400, f"min skal være en af {', '.join(map(str, OPLAND_MINUTTER))}")
+    return respond(request, _opland_cached(lon, lat, min), {"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/health")
