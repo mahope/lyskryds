@@ -15,11 +15,12 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-group pipeline
 COPY api/ ./api/
-COPY data/ ./data/
+# hele Danmark; data/fyn er kun til tests og lokal udvikling (.dockerignore)
+COPY data/dk/ ./data/dk/
 # Adresseindekset (SQLite FTS5) bygges én gang her i stedet for ved hver opstart
-RUN /app/.venv/bin/python -m api.geocode data/fyn/addresses.tsv.gz data/fyn/addresses.sqlite
+RUN /app/.venv/bin/python -m api.geocode data/dk/addresses.tsv.gz data/dk/addresses.sqlite
 COPY --from=web /web/dist ./web/dist
-ENV PORT=8000 DATA_DIR=/app/data/fyn STATIC_DIR=/app/web/dist PATH="/app/.venv/bin:$PATH"
+ENV PORT=8000 DATA_DIR=/app/data/dk STATIC_DIR=/app/web/dist PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request;urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/health')"
 CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

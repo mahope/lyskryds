@@ -104,6 +104,8 @@ class Collector(osmium.SimpleHandler):
         self.way_speed = array("f")
         self.way_oneway = array("b")
         self.way_hw = array("B")
+        self.way_name = array("i")  # indeks i self.names, -1 = uden navn
+        self.names: dict[str, int] = {}
         self.hw_codes = {h: i for i, h in enumerate(sorted(DRIVE))}
 
     def inside(self, lon, lat) -> bool:
@@ -143,6 +145,9 @@ class Collector(osmium.SimpleHandler):
         speed = parse_speed(tags, hw)
         ow = oneway_dir(tags, hw)
         code = self.hw_codes[hw]
+        # vejnavn til drejningslisten (#15); ellers vejnummeret (fx "E20")
+        nm = (tags.get("name") or tags.get("ref") or "").strip()
+        name_id = self.names.setdefault(nm, len(self.names)) if nm else -1
         # del vejen op i sammenhængende stykker inden for regionen
         run_refs, run_lon, run_lat = [], [], []
 
@@ -155,6 +160,7 @@ class Collector(osmium.SimpleHandler):
                 self.way_speed.append(speed)
                 self.way_oneway.append(ow)
                 self.way_hw.append(code)
+                self.way_name.append(name_id)
             run_refs.clear(); run_lon.clear(); run_lat.clear()
 
         for nd in w.nodes:
@@ -220,6 +226,8 @@ def main():
     wspeed = np.frombuffer(h.way_speed, dtype=np.float32)
     wow = np.frombuffer(h.way_oneway, dtype=np.int8)
     whw = np.frombuffer(h.way_hw, dtype=np.uint8)
+    wname = np.frombuffer(h.way_name, dtype=np.int32)
+    names = sorted(h.names, key=h.names.get)
     hw_names = sorted(DRIVE)
     nways = len(wstart) - 1
     del h.refs, h.lons, h.lats
@@ -246,8 +254,8 @@ def main():
     # ---------- 3. kanter ----------
     seglen = np.zeros(len(refs))
     seglen[:-1] = seg_lengths(lons, lats)
-    e_u, e_v, e_len, e_time, e_ow, e_hw = (array("i"), array("i"), array("f"),
-                                           array("f"), array("b"), array("B"))
+    e_u, e_v, e_len, e_time, e_ow, e_hw, e_name = (array("i"), array("i"), array("f"),
+                                                   array("f"), array("b"), array("B"), array("i"))
     e_gstart = array("q", [0])
     g_lon, g_lat = array("d"), array("d")
     for w in range(nways):
@@ -258,12 +266,13 @@ def main():
             length = float(seglen[a:b].sum())
             e_u.append(int(point_vidx[a])); e_v.append(int(point_vidx[b]))
             e_len.append(length); e_time.append(length / mps)
-            e_ow.append(int(wow[w])); e_hw.append(int(whw[w]))
+            e_ow.append(int(wow[w])); e_hw.append(int(whw[w])); e_name.append(int(wname[w]))
             g_lon.extend(lons[a:b + 1]); g_lat.extend(lats[a:b + 1])
             e_gstart.append(len(g_lon))
     e_u = np.frombuffer(e_u, dtype=np.int32); e_v = np.frombuffer(e_v, dtype=np.int32)
     e_len = np.frombuffer(e_len, dtype=np.float32); e_time = np.frombuffer(e_time, dtype=np.float32)
     e_ow = np.frombuffer(e_ow, dtype=np.int8); e_hw = np.frombuffer(e_hw, dtype=np.uint8)
+    e_name = np.frombuffer(e_name, dtype=np.int32)
     e_gstart = np.frombuffer(e_gstart, dtype=np.int64)
     g_lon = np.frombuffer(g_lon, dtype=np.float64); g_lat = np.frombuffer(g_lat, dtype=np.float64)
     ne = len(e_u)
@@ -301,7 +310,6 @@ def main():
     e_island = np.where(has_edge, rank[np.maximum(e_comp, 0)], -1).astype(np.int32)
     n_islands = len(order)
     isl_km = comp_km[order]
-    isl_edges = comp_edges[order]
 
     # nabo-øer: to øer der rører samme lyskryds-klynge
     touch: dict[int, set[int]] = {}
@@ -332,31 +340,10 @@ def main():
         v_lon=v_lon, v_lat=v_lat, v_signal=v_signal, v_cluster=v_cluster,
         e_u=e_u, e_v=e_v, e_len=e_len, e_time=e_time, e_ow=e_ow, e_hw=e_hw,
         e_island=e_island, g_start=s_start, g_lon=coords[:, 0], g_lat=coords[:, 1],
+        # ø-størrelse og farveindeks pr. ø (ø-laget bygges af API'et ud fra grafen), vejnavne
+        i_km=isl_km.astype(np.float32), i_color=colors.astype(np.int16),
+        e_name=e_name, names=np.array(names, dtype=str), hw_names=np.array(hw_names, dtype=str),
     )
-
-    # ø-GeoJSON: én MultiLineString pr. ø (+ en for signal-mellemstykker)
-    by_isl = np.argsort(e_island, kind="stable")
-    bounds = np.searchsorted(e_island[by_isl], np.arange(-1, n_islands + 1))
-
-    def r5(a):
-        return [[round(float(x), 5), round(float(y), 5)] for x, y in a]
-
-    feats = []
-    for isl in range(-1, n_islands):
-        es = by_isl[bounds[isl + 1]:bounds[isl + 2]]
-        if len(es) == 0:
-            continue
-        mls = [r5(coords[s_start[e]:s_start[e + 1]]) for e in es]
-        props = {"id": int(isl)}
-        if isl >= 0:
-            props.update(km=round(float(isl_km[isl]), 2), c=int(colors[isl]),
-                         edges=int(isl_edges[isl]))
-        else:
-            props.update(km=round(float(e_len[es].sum() / 1000), 2), c=-1)
-        feats.append({"type": "Feature", "properties": props,
-                      "geometry": {"type": "MultiLineString", "coordinates": mls}})
-    with open(os.path.join(args.out, "islands.geojson"), "w", encoding="utf-8") as f:
-        json.dump({"type": "FeatureCollection", "features": feats}, f, separators=(",", ":"))
 
     sig_feats = []
     for cl in range(n_clusters):

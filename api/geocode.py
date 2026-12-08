@@ -118,9 +118,15 @@ class AddressIndex:
             build(path, conn)
         self._db = conn
         self._lock = threading.Lock()  # én forbindelse deles af FastAPI's tråde
-        self._labels: np.ndarray | None = None  # postdistrikt pr. adresse, til districts()
-        lonlat = np.array(conn.execute("SELECT lon, lat FROM addr ORDER BY id").fetchall(), dtype=np.float64)
-        self._n = len(lonlat)
+        # postdistrikt pr. adresse som kode i _label_names (til districts(); laves ved første brug)
+        self._label_codes: np.ndarray | None = None
+        self._label_names: list[str] = []
+        # læst direkte ind i et array: for hele Danmark (2,6 mio. adresser) ville en liste af
+        # tupler koste flere hundrede MB undervejs
+        n = conn.execute("SELECT COUNT(*) FROM addr").fetchone()[0]
+        lonlat = np.fromiter(conn.execute("SELECT lon, lat FROM addr ORDER BY id"),
+                             dtype=np.dtype((np.float64, 2)), count=n)
+        self._n = n
         # KD-træ i meter (ækvidistant projektion) til omvendt opslag: nærmeste adresse
         self._coslat = math.cos(math.radians(float(lonlat[:, 1].mean()))) if self._n else 1.0
         self._tree = cKDTree(self._xy(lonlat[:, 0], lonlat[:, 1])) if self._n else None
@@ -145,10 +151,15 @@ class AddressIndex:
         if self._tree is None:
             return [""] * len(lon)
         _, idx = self._tree.query(self._xy(np.asarray(lon), np.asarray(lat)))
-        if self._labels is None:
-            self._labels = np.array([r[0] for r in self._query("SELECT postcode || ' ' || city FROM addr ORDER BY id")],
-                                    dtype=object)
-        return self._labels[np.asarray(idx)].tolist()
+        if self._label_codes is None:
+            ids: dict[str, int] = {}
+            with self._lock:
+                rows = self._db.execute("SELECT postcode || ' ' || city FROM addr ORDER BY id")
+                codes = np.fromiter((ids.setdefault(r[0], len(ids)) for r in rows), dtype=np.int32, count=self._n)
+            self._label_names = list(ids)
+            self._label_codes = codes
+        names = self._label_names
+        return [names[c] for c in self._label_codes[np.asarray(idx)].tolist()]
 
     def __len__(self) -> int:
         return self._n

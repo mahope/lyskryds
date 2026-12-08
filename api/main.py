@@ -38,7 +38,7 @@ ROUTER: Router | None = None
 ADDR: AddressIndex | None = None
 TILES: IslandTiles | None = None
 READY = False  # først True, når data er loadet og routeren er varmet op
-DATA_FILES = ("islands.geojson", "signals.geojson")
+DATA_FILES = ("signals.geojson",)  # øerne hentes som fliser fra /api/oer (#4, #8, #22)
 DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
@@ -72,8 +72,7 @@ def load_data() -> None:
         ROUTER.warmup()
     if (DATA_DIR / "addresses.tsv.gz").exists():
         ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
-    if (DATA_DIR / "islands.geojson").exists():
-        TILES = IslandTiles(DATA_DIR / "islands.geojson")
+    TILES = IslandTiles(ROUTER) if ROUTER is not None else None
     _tile_cached.cache_clear()
     files = {}
     for name in DATA_FILES:
@@ -94,13 +93,14 @@ def load_data() -> None:
 
 def _brotli_data(files: dict) -> None:
     """Brotli-komprimér datafilerne én gang; indtil da får klienterne gzip."""
-    # Ø-fliserne: oversigten og mellemniveauet tager et par sekunder at forenkle; de
-    # laves her, så de første besøgende får dem færdige og brotli-komprimerede.
+    # Ø-fliserne: oversigten og de forenklede niveauer tager sekunder at lave for hele
+    # landet; de laves her, så de første besøgende får dem færdige og brotli-komprimerede.
+    # Fliserne i fuld detalje (mange og hurtige) laves først, når de hentes.
     if TILES is not None and WARM_TILES:
-        keys = [(None, 0, 0)] + [(z, x, y) for z in sorted(TILE_ZOOMS) for (x, y) in TILES.by_tile[z]]
+        warm = [z for z in sorted(TILE_ZOOMS) if TILE_ZOOMS[z].decimals < 6]
+        keys = [(None, 0, 0)] + [(z, x, y) for z in warm for (x, y) in TILES.by_tile[z]]
         for key in keys:
             _tile_cached(*key).variant("br")
-    # /data/islands.geojson bruges ikke længere af kortet, men kan stadig hentes
     for enc, _ in files.values():
         enc.variant("br")
 
@@ -247,7 +247,7 @@ def opland(request: Request, p: str = Query(..., description="lon,lat"),
     return respond(request, _opland_cached(lon, lat, min), {"Cache-Control": "public, max-age=3600"})
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=4096)  # rummer alle fliser for hele Danmark
 def _tile_cached(z: int | None, x: int, y: int) -> Encoded:
     fc = TILES.overview() if z is None else TILES.tile(z, x, y)
     return Encoded(json.dumps(fc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),

@@ -6,3 +6,4 @@ raw
 *.osm.pbf
 .git
 data/*/addresses.sqlite
+data/fyn

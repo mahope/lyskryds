@@ -39,6 +39,12 @@ class Router:
         self.e_len = d["e_len"].astype(np.float64); self.e_time = d["e_time"].astype(np.float64)
         self.e_ow = d["e_ow"]
         self.e_island = d["e_island"] if "e_island" in d.files else None
+        # fra nyere pipeline-byg: øernes farveindeks, vejtype og vejnavne pr. kant
+        self.i_color = d["i_color"] if "i_color" in d.files else None
+        self.e_hw = d["e_hw"] if "e_hw" in d.files else None
+        self.hw_names = [str(x) for x in d["hw_names"]] if "hw_names" in d.files else []
+        self.e_name = d["e_name"] if "e_name" in d.files else None
+        self.names = d["names"] if "names" in d.files else None
         self.g_start = d["g_start"]; self.g_lon = d["g_lon"]; self.g_lat = d["g_lat"]
         self.nv = len(self.v_lon)
         self.lat0 = float(np.radians(np.mean(self.v_lat)))

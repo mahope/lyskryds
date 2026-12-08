@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <title>Lyskryds: kør på Fyn uden at holde for rødt</title>
-    <meta name="description" content="Find bilruten på Fyn uden lyskryds, og se de lyskryds-fri øer af veje." />
+    <title>Lyskryds: kør gennem Danmark uden at holde for rødt</title>
+    <meta name="description" content="Find bilruten i Danmark uden lyskryds, og se de lyskryds-fri øer af veje." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='9' y='1' width='14' height='30' rx='5' fill='%2314171c'/><circle cx='16' cy='8.5' r='3.6' fill='%23434a55'/><circle cx='16' cy='16' r='3.6' fill='%23434a55'/><circle cx='16' cy='23.5' r='3.6' fill='%2322c07a'/></svg>" />
   </head>
   <body>
-    <div id="map" role="region" aria-label="Kort over Fyn med lyskryds-fri øer og ruten"></div>
+    <div id="map" role="region" aria-label="Kort over Danmark med lyskryds-fri øer og ruten"></div>
     <div id="opland-bar" class="opland-bar" role="group" aria-label="Opland uden lyskryds" hidden>
       <span id="opland-text" class="opland-text" role="status"></span>
       <div class="opland-choices">
@@ -36,7 +36,7 @@
         </svg>
         <div class="brand">
           <h1>Lyskryds</h1>
-          <p class="tagline">Kør på Fyn uden at holde for rødt</p>
+          <p class="tagline">Kør gennem Danmark uden at holde for rødt</p>
         </div>
         <button type="button" id="sheet-toggle" class="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
@@ -102,7 +102,7 @@
             samme ø, findes der en rute helt uden rødt lys.
           </p>
           <ul class="legend">
-            <li><span class="key key-big" aria-hidden="true"></span><span>Den store ø: <span id="big-share">80 %</span> af Fyns veje hænger sammen</span></li>
+            <li><span class="key key-big" aria-hidden="true"></span><span>Den store ø: <span id="big-share">90 %</span> af vejene hænger sammen</span></li>
             <li><span class="key key-small" aria-hidden="true"></span><span>Mindre øer, én farve pr. ø</span></li>
             <li><span class="key key-stub" aria-hidden="true"></span><span>Korte stumper mellem to lyskryds</span></li>
             <li><span class="key key-signal" aria-hidden="true"></span><span>Lyskryds</span></li>
@@ -118,8 +118,13 @@
           </label>
         </div>
 
+        <div class="jump" role="group" aria-labelledby="jump-h">
+          <h2 id="jump-h" class="jump-h">Gå til</h2>
+          <div id="jump-list" class="chips"></div>
+        </div>
+
         <details class="facts">
-          <summary>Fyn i tal</summary>
+          <summary>Danmark i tal</summary>
           <dl id="stats-list"><dt>Henter tal…</dt><dd></dd></dl>
           <p class="more-stats"><a href="/indsigt.html">Flere tal: postdistrikter og de største øer</a></p>
         </details>

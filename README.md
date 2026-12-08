@@ -16,6 +16,9 @@ To ting:
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
+- Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
+  testene og til hurtig lokal udvikling. "Gå til" i panelet hopper til hele landet,
+  Jylland, Fyn, Sjælland og øerne eller Bornholm (#12).
 - M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
   nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
   for at se dens størrelse.
@@ -42,7 +45,7 @@ To ting:
   30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
   undtagen den store ø). Ensretning tæller med, så
   oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
-- Indsigt-side (`/indsigt.html`, link under "Fyn i tal"): nøgletal, de postdistrikter
+- Indsigt-side (`/indsigt.html`, link under "Danmark i tal"): nøgletal, de postdistrikter
   der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
   lyskryds-fri øer og en tabel over alle distrikter.
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
@@ -123,7 +126,7 @@ Endpoints:
   begynder med et søgeord kommer først,
   "skt" matcher "Sankt", og accenter ignoreres ("alle" finder "Allé"). Uden husnummer
   vises hver vej én gang. Indekset bygges i Docker-imaget
-  (`python -m api.geocode data/fyn/addresses.tsv.gz data/fyn/addresses.sqlite`, ca.
+  (`python -m api.geocode data/dk/addresses.tsv.gz data/dk/addresses.sqlite`, ca.
   0,3 s at åbne) og ellers i hukommelsen ved opstart (ca. 3 s for Fyn). Opslag tager
   under 5 ms.
 - `GET /api/punkt?p=lon,lat`: nærmeste punkt på vejnettet til et klik: `{lon, lat, vej_m,
@@ -155,24 +158,25 @@ Endpoints:
   seneste 256 ruter holdes i en LRU-cache, så et gentaget kald (fx en delt rute-URL)
   svarer uden ny beregning. Svaret må caches en time (`Cache-Control`).
 - `GET /api/oer/oversigt`, `GET /api/oer/{z}/{x}/{y}` og `GET /api/oer/indeks`: ø-laget
-  i fliser (#4, #8), som kortet henter efter zoom. Under zoom 10 en forenklet oversigt
-  over hele regionen, ved zoom 10-12 web-mercator-fliser på z10, begge forenklet med
-  Douglas-Peucker til en halv pixel ved niveauets højeste zoom, og fra zoom 12 fliser på
-  z11 i fuld detalje. En linje klippes ved flisekanten og ligger i alle fliser, den
+  i fliser (#4, #8), som kortet henter efter zoom. Under zoom 8 en forenklet oversigt
+  over hele regionen, ved zoom 8-10 web-mercator-fliser på z9, ved zoom 10-12 fliser på
+  z10, alle forenklet med Douglas-Peucker (en halv til en hel pixel), og fra zoom 12
+  fliser på z11 i fuld detalje. En linje klippes ved flisekanten og ligger i alle fliser, den
   berører, så kortet kun henter de fliser, udsnittet dækker, og intet tegnes to gange.
-  `indeks` giver `{km, fliser}`: km vej pr. ø-id (stumperne, id -1, er ikke én ø og er
-  ikke med) og fliserne med indhold. Med brotli fylder oversigten ca. 230 KB (mod 604 KB
+  `indeks` giver `{km, niveauer, fliser}`: km vej pr. ø-id (stumperne, id -1, er ikke én
+  ø og er ikke med), niveauerne som `[laveste kortzoom, flise-zoom]` (null = oversigten),
+  som kortet vælger ud fra, og fliserne med indhold. Laget bygges direkte fra
+  routing-grafen (#22); hver kant er én linje med sin ø. Med brotli fylder oversigten ca. 230 KB (mod 604 KB
   for hele `islands.geojson`), og et udsnit på zoom 12 i Odense er 4 fliser på
-  tilsammen ca. 200 KB. Fliserne laves ved
-  første kald og forvarmes efter opstart (`WARM_TILES=0` slår det fra)
-- `GET /data/islands.geojson`, `GET /data/signals.geojson` (også `HEAD`). Kortet bruger
-  ikke længere `islands.geojson` direkte; `signals.geojson` er kun 36 KB og hentes hel
+  tilsammen ca. 200 KB (tal fra Fyn). De forenklede niveauer forvarmes efter opstart
+  (`WARM_TILES=0` slår det fra); fliserne i fuld detalje laves ved første kald og caches
+- `GET /data/signals.geojson` (også `HEAD`): lyskrydsene, som hentes hele.
+  `islands.geojson` findes ikke længere (#22): ø-laget kommer fra `/api/oer`
 - `GET /api/docs`: OpenAPI-dokumentation
 
 Komprimering: `/api/rute`, `/api/oer/*` og `/data/*` sendes med brotli, når klienten accepterer
 det (`Accept-Encoding: br`), ellers gzip. Datafilerne komprimeres én gang ved
-opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øerne
-fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.
+opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Svarene har et ETag pr.
 kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
 
 Browser-cache for frontenden: filerne i `assets/` har hash i navnet og sendes med
@@ -190,19 +194,40 @@ Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-modul
 ```sh
 curl -L -o raw/denmark-latest.osm.pbf https://download.geofabrik.de/europe/denmark-latest.osm.pbf
 uv sync --all-groups
+uv run --group pipeline python pipeline/build.py --pbf raw/denmark-latest.osm.pbf --region dk --out data/dk
 uv run --group pipeline python pipeline/build.py --pbf raw/denmark-latest.osm.pbf --region fyn --out data/fyn
 ```
 
 pbf'en streames med pyosmium; nodekoordinater ligger i et disk-indeks
-(`sparse_file_array`), og vejdata i kompakte arrays. Fyn tager ca. 3 min og
-ca. 1 GB RAM (hele Danmark læses, men kun Fyn gemmes). Regionen er en polygon i
-`pipeline/regions.py` (i stedet for `osmium extract`, som ikke er installeret).
+(`sparse_file_array`), og vejdata i kompakte arrays. Regionen er en polygon i
+`pipeline/regions.py` (i stedet for `osmium extract`, som ikke er installeret);
+`--region dk` gemmer hele landet. Hele pbf'en (499 MB) læses i begge tilfælde.
+
+Målt 8/12-26 (#9) på en server med 16 GB RAM:
+
+| | Hele Danmark | Fyn |
+|---|---|---|
+| Pipeline | 2 min 35 s, maks. 1,1 GB RAM | 2 min 23 s, ca. 1 GB RAM |
+| Output (`graph.npz` + adresser) | 33 MB + 29 MB | 3,5 MB + 2,8 MB |
+| Knuder / kanter | 491.921 / 569.170 | 45.243 / 52.503 |
+| Lyskryds / øer | 3.995 / 4.978 | 346 / 452 |
+| Adresseindeks i Docker-imaget | 514 MB, 30 s, 2,2 GB RAM | – |
+| API efter opstart (RSS) | ca. 0,8 GB (7 s opstart) | ca. 0,4 GB |
+| Rute (begge varianter) | 0,1-0,2 s hver | – |
+| Ø-info (`/api/oe`) | 0,6-0,7 s (caches) | – |
+| Opland 30 min | 0,2 s | 0,3 s |
+| Indsigt | 2,3 s (caches) | 0,4 s |
+| Oversigt over øerne | 0,5 MB med brotli | – |
+
+Routing med scipys Dijkstra er hurtig nok på hele landet, så A* (#1) er ikke nødvendig.
 
 Output i `data/<region>/`:
 - `graph.npz`: routing-graf med knuder (kryds, vejender, signalnoder) og kanter
-  med længde, rejsetid, ensretning, ø-id og forenklet geometri.
-- `islands.geojson`: én MultiLineString pr. ø (id efter størrelse; farveindeks
-  `c` er valgt, så nabo-øer får forskellig farve; `id=-1` er stumper mellem to signaler).
+  med længde, rejsetid, ensretning, vejtype, vejnavn (`e_name` ind i `names`; ellers
+  vejnummeret, fx "E20"), ø-id og forenklet geometri. Pr. ø: km vej (`i_km`) og
+  farveindeks (`i_color`, valgt så nabo-øer får forskellig farve). Ø-id efter størrelse;
+  -1 er stumper mellem to signaler. Ø-laget bygges af API'et ud fra grafen, så der er
+  ikke længere en `islands.geojson` (#22).
 - `signals.geojson`: ét punkt pr. lyskryds (klynge).
 - `addresses.tsv.gz`: adressepunkter til søgningen.
 - `stats.json`: tallene ovenfor.

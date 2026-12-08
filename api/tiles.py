@@ -16,10 +16,8 @@ klipningen, så stykkerne i to nabofliser mødes præcis i kanten.
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
@@ -31,17 +29,21 @@ M_PER_PX_Z0 = 2 * math.pi * 6_378_137 / 256  # web-mercator ved ækvator, 256-px
 class Level:
     name: str
     tile_z: int | None  # None = oversigt over hele regionen
-    max_zoom: float     # højeste kortzoom, niveauet bruges op til (styrer tolerancen)
+    min_zoom: float     # laveste kortzoom, niveauet bruges fra
+    max_zoom: float     # kortzoom, tolerancen er ½ pixel ved; inf = ingen forenkling
     decimals: int
 
 
-# Kortet vælger niveau efter zoom (web/src/tiles.ts): < 10 oversigt, 10-12 fliser på z10,
-# >= 12 fliser på z11 i fuld detalje. Oversigten dækker op til zoom 10, fordi hele Fyn
-# åbner omkring zoom 9,3 på en bred skærm.
+# Kortet vælger niveau efter zoom ud fra "niveauer" i /api/oer/indeks: under zoom 8 en
+# oversigt over hele landet, 8-10 fliser på z9, 10-12 på z10, fra 12 fuld detalje på z11.
+# De to grove niveauer forenkles til ½ pixel en halv til en hel zoom under deres øvre
+# grænse (op til 1 pixel ved grænsen): for hele Danmark fylder oversigten så ca. 0,5 MB
+# med brotli i stedet for 1,3 MB, og den tungeste z9-flise (København) ca. 0,3 MB.
 LEVELS = {
-    "oversigt": Level("oversigt", None, 10.0, 4),
-    "naer": Level("naer", 10, 12.0, 5),
-    "fuld": Level("fuld", 11, math.inf, 6),
+    "oversigt": Level("oversigt", None, 0.0, 7.0, 3),
+    "fjern": Level("fjern", 9, 8.0, 9.5, 4),
+    "naer": Level("naer", 10, 10.0, 12.0, 5),
+    "fuld": Level("fuld", 11, 12.0, math.inf, 6),
 }
 TILE_ZOOMS = {lv.tile_z: lv for lv in LEVELS.values() if lv.tile_z is not None}
 
@@ -136,43 +138,57 @@ def simplify(xy: np.ndarray, tol: float) -> np.ndarray:
 
 
 class IslandTiles:
-    def __init__(self, path: Path):
-        gj = json.loads(path.read_text(encoding="utf-8"))
-        self.props: dict[int, dict] = {}
-        lines: list[np.ndarray] = []
-        owner: list[int] = []
-        for f in gj["features"]:
-            p = f["properties"]
-            self.props[int(p["id"])] = p
-            for line in f["geometry"]["coordinates"]:
-                lines.append(np.asarray(line, dtype=np.float64))
-                owner.append(int(p["id"]))
-        self.lines = lines
-        self.owner = np.asarray(owner, dtype=np.int32)
-        lo = np.array([ln.min(0) for ln in lines]) if lines else np.zeros((0, 2))
-        hi = np.array([ln.max(0) for ln in lines]) if lines else np.zeros((0, 2))
-        self.lat0 = float(lo[:, 1].mean()) if lines else 0.0
+    """Ø-laget bygget direkte fra routing-grafen: hver kant er en linje med kantens ø-id.
+
+    Linjerne er views i grafens geometri-arrays (ingen kopi pr. linje), så det skalerer til
+    hele Danmark (ca. en halv million kanter)."""
+
+    def __init__(self, router):
+        self.r = router
+        n = len(router.e_u)
+        self.owner = (router.e_island if router.e_island is not None else np.full(n, -1)).astype(np.int32)
+        gs = router.g_start
+        self.lo = np.column_stack([np.minimum.reduceat(router.g_lon, gs[:-1]), np.minimum.reduceat(router.g_lat, gs[:-1])])
+        self.hi = np.column_stack([np.maximum.reduceat(router.g_lon, gs[:-1]), np.maximum.reduceat(router.g_lat, gs[:-1])])
+        self.lat0 = float(self.lo[:, 1].mean()) if n else 0.0
         self._coslat = math.cos(math.radians(self.lat0))
-        self.by_tile: dict[int, dict[tuple[int, int], np.ndarray]] = {}
-        for z in TILE_ZOOMS:
-            # fliserne, hver linjes udstrækning (bbox) berører; y vokser mod syd
-            x0, y1 = tile_of(lo[:, 0], lo[:, 1], z)
-            x1, y0 = tile_of(hi[:, 0], hi[:, 1], z)
-            tiles: dict[tuple[int, int], list[int]] = {}
-            for i in range(len(lines)):
-                for x in range(int(x0[i]), int(x1[i]) + 1):
-                    for y in range(int(y0[i]), int(y1[i]) + 1):
-                        tiles.setdefault((x, y), []).append(i)
-            self.by_tile[z] = {k: np.asarray(v, dtype=np.int64) for k, v in tiles.items()}
+        # øernes egenskaber: km og farveindeks (fra pipelinen); stumperne (id -1) samlet
+        km = router.island_km
+        colors = router.i_color if router.i_color is not None else np.arange(len(km)) % 8
+        stub_km = float(router.e_len[self.owner < 0].sum() / 1000)
+        self.props: dict[int, dict] = {-1: {"id": -1, "km": round(stub_km, 2), "c": -1}}
+        for i in range(len(km)):
+            self.props[i] = {"id": i, "km": round(float(km[i]), 2), "c": int(colors[i])}
+        self.by_tile: dict[int, dict[tuple[int, int], np.ndarray]] = {z: self._assign(z) for z in TILE_ZOOMS}
+
+    def _assign(self, z: int) -> dict[tuple[int, int], np.ndarray]:
+        """Kanter pr. flise: alle fliser, kantens bbox berører (y vokser mod syd)."""
+        x0, y1 = tile_of(self.lo[:, 0], self.lo[:, 1], z)
+        x1, y0 = tile_of(self.hi[:, 0], self.hi[:, 1], z)
+        n = 2 ** z
+        single = (x0 == x1) & (y0 == y1)
+        keys = [x0[single] * n + y0[single]]
+        ids = [np.nonzero(single)[0]]
+        for i in np.nonzero(~single)[0].tolist():  # få kanter krydser en flisekant
+            xs, ys = np.meshgrid(np.arange(x0[i], x1[i] + 1), np.arange(y0[i], y1[i] + 1))
+            keys.append((xs * n + ys).ravel())
+            ids.append(np.full(xs.size, i))
+        key = np.concatenate(keys)
+        idx = np.concatenate(ids).astype(np.int64)
+        order = np.argsort(key, kind="stable")
+        key, idx = key[order], idx[order]
+        uk, start = np.unique(key, return_index=True)
+        bounds = np.append(start, len(key))
+        return {(int(k // n), int(k % n)): idx[bounds[j]:bounds[j + 1]] for j, k in enumerate(uk.tolist())}
 
     def km(self) -> list[float]:
-        """Km vej pr. ø-id (indeks = id; stumperne, id -1, er ikke med)."""
-        n = max(self.props) + 1 if self.props else 0
-        return [float(self.props[i]["km"]) if i in self.props else 0.0 for i in range(n)]
+        """Km vej pr. ø-id (indeks = id; stumperne, id -1, er ikke én ø og er ikke med)."""
+        return [round(float(k), 2) for k in self.r.island_km]
 
     def index(self) -> dict:
-        """Øernes størrelse og de fliser, der har indhold, pr. flise-zoom."""
+        """Øernes størrelse, flise-niveauerne pr. kortzoom og fliserne med indhold."""
         return {"km": self.km(),
+                "niveauer": [[lv.min_zoom, lv.tile_z] for lv in LEVELS.values()],
                 "fliser": {str(z): sorted([x, y] for x, y in self.by_tile[z]) for z in sorted(self.by_tile)}}
 
     def _xy(self, ln: np.ndarray) -> np.ndarray:
@@ -180,18 +196,20 @@ class IslandTiles:
 
     def collection(self, idx: np.ndarray | None, level: Level,
                    bounds: tuple[float, float, float, float] | None = None) -> dict:
-        """FeatureCollection med én MultiLineString pr. ø for linjerne idx (None = alle),
+        """FeatureCollection med én MultiLineString pr. ø for kanterne idx (None = alle),
         klippet til bounds (vest, syd, øst, nord), hvis givet."""
-        idx = np.arange(len(self.lines)) if idx is None else idx
+        idx = np.arange(len(self.owner)) if idx is None else idx
         tol = tolerance_m(level, self.lat0)
+        if tol > 0 and len(idx):
+            # kanter under en pixel på dette niveau udelades (vektoriseret før løkken)
+            d = self.hi[idx] - self.lo[idx]
+            diag = np.hypot(d[:, 0] * math.radians(1) * self._coslat * EARTH_R, d[:, 1] * math.radians(1) * EARTH_R)
+            idx = idx[diag >= tol]
         groups: dict[int, list] = {}
         for i in idx.tolist():
-            ln = self.lines[i]
+            ln = self.r.edge_coords(i)
             if tol > 0:
-                xy = self._xy(ln)
-                if float(np.hypot(*(xy.max(0) - xy.min(0)))) < tol:
-                    continue  # under en pixel på dette niveau
-                ln = ln[simplify(xy, tol)]
+                ln = ln[simplify(self._xy(ln), tol)]
             for part in clip(ln, *bounds) if bounds is not None else [ln]:
                 groups.setdefault(int(self.owner[i]), []).append(np.round(part, level.decimals).tolist())
         return {"type": "FeatureCollection", "features": [

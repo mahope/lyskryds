@@ -101,7 +101,7 @@ class AddressField {
         this.set(res[0]);
         return res[0];
       }
-      this.setError(`Vi kan ikke finde "${q}" på Fyn. Prøv med vejnavn, husnummer og postnummer.`);
+      this.setError(`Vi kan ikke finde "${q}". Prøv med vejnavn, husnummer og postnummer.`);
     } catch {
       this.setError("Adressesøgningen svarer ikke. Prøv igen om lidt.");
     }
@@ -143,7 +143,7 @@ class AddressField {
       window.clearTimeout(this.spinTimer);
       this.items = res;
       this.active = res.length ? 0 : -1;
-      this.render(res.length ? "" : `Ingen adresser på Fyn matcher "${esc(q)}". Tjek stavningen, eller skriv postnummeret med.`, q);
+      this.render(res.length ? "" : `Ingen adresser matcher "${esc(q)}". Tjek stavningen, eller skriv postnummeret med.`, q);
     } catch (e) {
       window.clearTimeout(this.spinTimer);
       if ((e as Error).name === "AbortError") return;
@@ -343,7 +343,7 @@ export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean
       const r = await fetch(`/api/punkt?p=${e.lngLat.lng.toFixed(6)},${e.lngLat.lat.toFixed(6)}`);
       if (seq !== pickSeq) return; // valget er skiftet eller annulleret imens
       if (r.status === 422) {
-        hintText.textContent = "Der er ingen vej i nærheden. Vælg et punkt tættere på en vej på Fyn.";
+        hintText.textContent = "Der er ingen vej i nærheden. Vælg et punkt tættere på en vej.";
         return;
       }
       if (!r.ok) throw new Error(String(r.status));

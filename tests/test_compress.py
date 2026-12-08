@@ -51,16 +51,16 @@ def test_encoded_komprimerer_en_gang():
 
 
 def test_data_som_brotli_gzip_og_ukomprimeret(client):
-    raw = (main.DATA_DIR / "islands.geojson").read_bytes()
-    br = client.get("/data/islands.geojson", headers={"Accept-Encoding": "br, gzip"})
+    raw = (main.DATA_DIR / "signals.geojson").read_bytes()
+    br = client.get("/data/signals.geojson", headers={"Accept-Encoding": "br, gzip"})
     assert br.headers["content-encoding"] == "br"
     assert br.headers["vary"] == "Accept-Encoding"
     assert "last-modified" in br.headers
-    gz = client.get("/data/islands.geojson", headers={"Accept-Encoding": "gzip"})
+    gz = client.get("/data/signals.geojson", headers={"Accept-Encoding": "gzip"})
     assert gz.headers["content-encoding"] == "gzip"
     assert br.content == raw and gz.content == raw  # httpx dekomprimerer selv
     assert int(br.headers["content-length"]) < int(gz.headers["content-length"]) < len(raw)
-    ingen = client.get("/data/islands.geojson", headers={"Accept-Encoding": "identity"})
+    ingen = client.get("/data/signals.geojson", headers={"Accept-Encoding": "identity"})
     assert "content-encoding" not in ingen.headers
     assert ingen.content == raw
 

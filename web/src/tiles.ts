@@ -1,10 +1,15 @@
 // Flise-matematik til ø-laget (#4, #8). Ingen DOM eller MapLibre, så den kan testes med node.
 
-/** Flise-zoom ud fra kortets zoom (som LEVELS i api/tiles.py): oversigt (null) under 10,
- * forenklede fliser på z10 til zoom 12, fuld detalje (z11) derover. */
-export function tileZoomFor(zoom: number): number | null {
-  if (zoom < 10) return null;
-  return zoom < 12 ? 10 : 11;
+/** Niveauerne som [laveste kortzoom, flise-zoom]; flise-zoom null = oversigten. Serveren
+ * sender dem i /api/oer/indeks ("niveauer", LEVELS i api/tiles.py); dette er standarden. */
+export type Levels = [number, number | null][];
+export const DEFAULT_LEVELS: Levels = [[0, null], [8, 9], [10, 10], [12, 11]];
+
+/** Flise-zoom ud fra kortets zoom: det sidste niveau, hvis laveste zoom er nået. */
+export function tileZoomFor(zoom: number, levels: Levels = DEFAULT_LEVELS): number | null {
+  let z: number | null = null;
+  for (const [min, tz] of levels) if (zoom >= min) z = tz;
+  return z;
 }
 
 export function lonToX(lon: number, z: number): number {
