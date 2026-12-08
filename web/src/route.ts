@@ -59,7 +59,7 @@ class AddressField {
   }
 
   /** Sat af setupRoute: viser oplandet uden lyskryds fra adressen (#21). */
-  onOpland: ((a: Addr, km: number) => void) | null = null;
+  onOpland: ((a: Addr, km: number, from: HTMLElement) => void) | null = null;
 
   set(a: Addr | null) {
     this.chosen = a;
@@ -84,13 +84,15 @@ class AddressField {
       this.info.textContent = islandText(info);
       // Oplandet kan ellers kun åbnes ved et klik på kortet (#21); knappen gør det muligt
       // med tastatur og skærmlæser for en valgt adresse
-      if (this.onOpland && info.oe !== null && info.oe !== undefined) {
+      // ikke for stumper mellem to lyskryds (oe -1), som kortets popup heller ikke tilbyder
+      if (this.onOpland && info.oe !== null && info.oe >= 0) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "info-action";
         b.textContent = "Vis oplandet herfra";
-        b.setAttribute("aria-label", `Vis hvor langt man når uden lyskryds fra ${a.tekst}`);
-        b.addEventListener("click", () => this.onOpland?.(a, info.km ?? 0));
+        // navnet begynder med den synlige tekst (WCAG 2.5.3, talestyring)
+        b.setAttribute("aria-label", `Vis oplandet herfra: ${a.tekst}`);
+        b.addEventListener("click", () => this.onOpland?.(a, info.km ?? 0, b));
         this.info.append(" ", b);
       }
     } catch {
@@ -264,7 +266,10 @@ function markerEl(key: Key): HTMLElement {
 
 export function setupRoute(
   map: maplibregl.Map,
-  opts: { setSheet: (open: boolean) => void; showOpland?: (lon: number, lat: number, km: number) => void },
+  opts: {
+    setSheet: (open: boolean) => void;
+    showOpland?: (lon: number, lat: number, km: number, from: HTMLElement) => void;
+  },
 ): void {
   const form = document.getElementById("route-form") as HTMLFormElement;
   const go = document.getElementById("go") as HTMLButtonElement;
@@ -274,7 +279,7 @@ export function setupRoute(
   const fields = { fra: new AddressField("fra"), til: new AddressField("til") };
   if (opts.showOpland) {
     const show = opts.showOpland;
-    for (const f of [fields.fra, fields.til]) f.onOpland = (a, km) => show(a.lon, a.lat, km);
+    for (const f of [fields.fra, fields.til]) f.onOpland = (a, km, from) => show(a.lon, a.lat, km, from);
   }
 
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };

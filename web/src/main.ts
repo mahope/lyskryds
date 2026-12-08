@@ -167,13 +167,13 @@ map.on("load", async () => {
   setupRoute(map, {
     setSheet,
     // "Vis oplandet herfra" under en valgt adresse (#21): samme opland som fra ø-popup'en
-    showOpland: (lon, lat, km) => {
+    showOpland: (lon, lat, km, from) => {
       if (!islandsToggle.checked) {
         islandsToggle.checked = true; // oplandet tegnes i ø-laget
         islandsToggle.dispatchEvent(new Event("change"));
       }
       popup.remove();
-      opland.show(new maplibregl.LngLat(lon, lat), km);
+      opland.show(new maplibregl.LngLat(lon, lat), km, from);
     },
   });
 
