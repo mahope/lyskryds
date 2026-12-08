@@ -79,7 +79,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             "accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(), "
             "display-capture=(), clipboard-read=(), clipboard-write=(self), "
             "encrypted-media=(), fullscreen=(), midi=(), picture-in-picture=(), "
-            "screen-wake-lock=(), web-share=(), xr-spatial-tracking=()"
+            "screen-wake-lock=(), xr-spatial-tracking=()"
         )
         response.headers["X-Frame-Options"] = "DENY"
         return response
