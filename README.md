@@ -14,6 +14,7 @@ To ting:
 
 ## Status
 
+- Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon på begge sider.
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
