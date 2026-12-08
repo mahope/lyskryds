@@ -48,6 +48,36 @@ export const STYLE_URL = {
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
 
+async function fetchStyle(theme: Theme, signal: AbortSignal): Promise<StyleSpecification> {
+  const response = await fetch(STYLE_URL[theme], { signal });
+  if (!response.ok) throw new Error("Kortstilen kunne ikke hentes");
+  return response.json();
+}
+
+// Hent stilen før MapLibre ændres, så den gamle stil virker under et udfald.
+export function createStyleSwitcher(
+  apply: (theme: Theme, style: StyleSpecification) => void,
+  load = fetchStyle,
+  retryDelay = 3000,
+) {
+  let pending: AbortController | undefined;
+  return async (theme: Theme) => {
+    pending?.abort();
+    const request = pending = new AbortController();
+    while (!request.signal.aborted) {
+      let style: StyleSpecification;
+      try {
+        style = await load(theme, request.signal);
+      } catch {
+        if (!request.signal.aborted) await new Promise(resolve => setTimeout(resolve, retryDelay));
+        continue;
+      }
+      if (!request.signal.aborted) apply(theme, style);
+      return;
+    }
+  };
+}
+
 const OWN_SOURCES = new Set(["islands", "signals", "opland", "route", "route-signals"]);
 // Ø-farverne er uden signalrød og rutegrøn; den mørke stil får lysere nuancer.
 const PALETTES = {

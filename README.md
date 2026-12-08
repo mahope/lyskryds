@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Lys og mørk tilstand følger systemet eller dit eget gemte valg, også på indsigt-siden.
+- Lys og mørk tilstand følger systemet eller dit eget gemte valg, også på indsigt-siden. Kortstilen forsøges igen ved midlertidige netværksfejl.
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
 - Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af

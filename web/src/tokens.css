@@ -12,7 +12,7 @@
   --go-dark: #075c34;
   --go-wash: #e7f4ec;
   --amber: #f2b705;     /* "mindst N lyskryds", ikke en fejl */
-  --signal: #d42a2f;
+  --signal: #c52228;
   --fast: #4b5563;      /* hurtigste rute, grå stiplet */
   --error: #b3261e;
   --error-wash: #fdecea;
@@ -24,9 +24,6 @@
   line-height: 1.5;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
-}
-
-:root {
   --on-ink: #ffffff;
   --on-go: #ffffff;
   --on-amber: #14171c;

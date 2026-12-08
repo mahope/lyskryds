@@ -10,16 +10,19 @@ import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
 
-import { setupTheme, STYLE_URL, islandColor, keepOverlays, themeLayer, type Theme } from "./theme";
+import { setupTheme, createStyleSwitcher, STYLE_URL, islandColor, keepOverlays, themeLayer, type Theme } from "./theme";
 
 // Vent med stilskift til de egne lag og deres interaktioner er oprettet.
 let ready = false;
 let theme: Theme = "light";
+const switchStyle = createStyleSwitcher((next, style) => {
+  map.setStyle(style, {
+    transformStyle: (previous, current) => keepOverlays(previous, current, next),
+  });
+});
 theme = setupTheme(next => {
   theme = next;
-  if (ready) map.setStyle(STYLE_URL[next], {
-    transformStyle: (previous, style) => keepOverlays(previous, style, next),
-  });
+  if (ready) void switchStyle(next);
 });
 const initialTheme = theme;
 
@@ -187,15 +190,11 @@ map.once("load", async () => {
   // hvilke fliser der findes.
   ready = true;
   // Også første indlæsning skal have de tematilpassede farver.
-  if (theme !== initialTheme) map.setStyle(STYLE_URL[theme], {
-    transformStyle: (previous, style) => keepOverlays(previous, style, theme),
-  });
-  else {
-    for (const id of ["island-sel", "opland", "opland-casing", "route-free"]) {
-      const layer = map.getStyle().layers.find(l => l.id === id)!;
-      const themed = themeLayer(layer, theme);
-      if (themed.type === "line") map.setPaintProperty(id, "line-color", themed.paint?.["line-color"]);
-    }
+  if (theme !== initialTheme) void switchStyle(theme);
+  for (const id of ["island-sel", "opland", "opland-casing", "route-free"]) {
+    const layer = map.getStyle().layers.find(l => l.id === id)!;
+    const themed = themeLayer(layer, initialTheme);
+    if (themed.type === "line") map.setPaintProperty(id, "line-color", themed.paint?.["line-color"]);
   }
   const loaded = new Map<string, Promise<GeoJSON.Feature[]>>();
   const existing = new Set<string>();

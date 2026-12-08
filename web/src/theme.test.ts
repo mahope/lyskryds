@@ -56,7 +56,7 @@ test("Teksttokens opfylder AA-kontrast i begge temaer", () => {
   const pairs = [
     ["ink", "paper"], ["ink-2", "paper"], ["muted", "paper"], ["muted", "wash"],
     ["go", "paper"], ["go-dark", "paper"], ["on-go", "go-button"], ["on-go", "go-button-hover"],
-    ["on-amber", "amber"], ["error", "error-wash"], ["signal", "paper"], ["muted", "go-wash"],
+    ["on-amber", "amber"], ["error", "error-wash"], ["signal", "paper"], ["signal", "go-wash"], ["muted", "go-wash"],
   ];
   for (const theme of [tokens(light), { ...tokens(light), ...tokens(dark) }]) {
     for (const [fg, bg] of pairs) {
@@ -64,4 +64,34 @@ test("Teksttokens opfylder AA-kontrast i begge temaer", () => {
       assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, fg + " på " + bg);
     }
   }
+});
+
+test("Kortstilen forsøges igen efter en midlertidig netværksfejl", async () => {
+  const { createStyleSwitcher } = await import("./theme.ts");
+  const style = { version: 8, sources: {}, layers: [] } as const;
+  let attempts = 0;
+  const applied: string[] = [];
+  const change = createStyleSwitcher((theme) => applied.push(theme), async () => {
+    if (++attempts === 1) throw new Error("offline");
+    return style as any;
+  }, 0);
+  await change("dark");
+  assert.equal(attempts, 2);
+  assert.deepEqual(applied, ["dark"]);
+});
+
+test("Et nyere temavalg vinder over en igangværende stilhentning", async () => {
+  const { createStyleSwitcher } = await import("./theme.ts");
+  const style = { version: 8, sources: {}, layers: [] } as any;
+  let finishDark!: () => void;
+  const applied: string[] = [];
+  const change = createStyleSwitcher(theme => applied.push(theme), async theme => {
+    if (theme === "dark") await new Promise<void>(resolve => { finishDark = resolve; });
+    return style;
+  }, 0);
+  const dark = change("dark");
+  await change("light");
+  finishDark();
+  await dark;
+  assert.deepEqual(applied, ["light"]);
 });
