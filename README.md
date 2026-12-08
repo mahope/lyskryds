@@ -14,7 +14,7 @@ To ting:
 
 ## Status
 
-- Docker (#40): kun runtime i slutimaget og parallel indlæsning af vejgraf og adresseindeks. Målt med `data/dk`: diskforbrug 1,57 → 1,24 GB, komprimeret indhold 365 → 282 MB; median fra containerstart til health 200 13,51 → 10,49 s (otte friske starter pr. image, skiftevis før/efter). Første rutekald i Odense (10.385,55.395 til 10.405,55.401) tog i median 0,135 → 0,156 s, med overlappende spænd på 0,127–0,158 og 0,126–0,160 s; tre af otte par var hurtigere efter ændringen. Uændret rutetid er derfor ikke dokumenteret.
+- Docker (#40): kun runtime i slutimaget og parallel indlæsning af vejgraf og adresseindeks. Målt med `data/dk`: diskforbrug 1,57 → 1,24 GB, komprimeret indhold 365 → 282 MB; median fra containerstart til health 200 13,51 → 10,49 s (otte friske starter pr. image, skiftevis før/efter). Første rutekald i Odense (10.385,55.395 til 10.405,55.401) tog i median 0,135 → 0,156 s, med overlappende spænd på 0,127–0,158 og 0,126–0,160 s; tre af otte par var hurtigere efter ændringen. Uændret rutetid er derfor ikke dokumenteret, og #40 er ikke færdig: acceptkravet for første rutekald er endnu ikke opfyldt.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
