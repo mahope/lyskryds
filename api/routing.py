@@ -10,6 +10,7 @@ gå ud ad begge ender af kanten.
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,8 +19,11 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
+from api.directions import directions
+
 BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
 EARTH_R = 6371008.8
+MOTORWAY = {"motorway", "motorway_link"}  # vejtyper, "undgå motorvej" fjerner (#19)
 SNAP_SPACING_M = 25.0  # max afstand mellem snap-indekspunkter langs en kant
 
 
@@ -83,6 +87,10 @@ class Router:
         sig = self.v_signal[dst].astype(np.float64)
         self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
         self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
+        # buerne gemmes, så grafer uden motorvej kan bygges, første gang nogen beder om dem (#19)
+        self._arcs = (src, dst, t, sig)
+        self._no_mw: dict[bool, csr_matrix] = {}
+        self._no_mw_lock = threading.Lock()
 
         # KD-træ til snapping over alle geometripunkter plus fortættede punkter, så der
         # højst er SNAP_SPACING_M mellem to indekspunkter langs enhver kant
@@ -286,9 +294,30 @@ class Router:
         pts = np.vstack([p0, c[i0 + 1:i1 + 1], p1])
         return pts if f0 <= f1 else pts[::-1]
 
-    def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True) -> dict:
+    def motorway_edges(self) -> np.ndarray:
+        """Kanter med vejtype motorvej eller motorvejsrampe (tom uden vejtyper i grafen)."""
+        if self.e_hw is None:
+            return np.zeros(len(self.e_u), dtype=bool)
+        codes = [i for i, h in enumerate(self.hw_names) if h in MOTORWAY]
+        return np.isin(self.e_hw, codes)
+
+    def _graph(self, avoid: bool, no_motorway: bool) -> csr_matrix:
+        if not no_motorway:
+            return self.g_signal if avoid else self.g_time
+        with self._no_mw_lock:
+            g = self._no_mw.get(avoid)
+            if g is None:
+                src, dst, t, sig = self._arcs
+                keep = ~self.motorway_edges()[self.arc_eid]
+                w = (t + BIG * sig) if avoid else t
+                g = csr_matrix((w[keep], (src[keep], dst[keep])), shape=(self.nv, self.nv))
+                self._no_mw[avoid] = g
+            return g
+
+    def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True,
+              no_motorway: bool = False) -> dict:
         sa, sb = self.snap(*a), self.snap(*b)
-        graph = self.g_signal if avoid else self.g_time
+        graph = self._graph(avoid, no_motorway)
         ea, eb = sa.edge, sb.edge
         # startender: (knude, startomkostning, andel vi kører til)
         starts = []
@@ -324,10 +353,17 @@ class Router:
 
         coords = []
         time_s = 0.0; length = 0.0; path_nodes: list[int] = []
+        pieces: list[tuple[int, float, np.ndarray]] = []  # (vejnavn-id, meter, koordinater)
+
+        def piece(e: int, c: np.ndarray, m: float) -> None:
+            pieces.append((int(self.e_name[e]) if self.e_name is not None else -1, float(m), c))
+
         if best[1] is None:
-            coords = self._partial(ea, sa.frac, sb.frac).tolist()
+            part = self._partial(ea, sa.frac, sb.frac)
+            coords = part.tolist()
             time_s = abs(sb.frac - sa.frac) * self.e_time[ea]
             length = abs(sb.frac - sa.frac) * self.e_len[ea]
+            piece(ea, part, length)
         else:
             si, enode, (sf, ef) = best[1], best[2], best[3]
             snode = starts[si][0]
@@ -339,9 +375,11 @@ class Router:
                 nodes.append(int(p))
             nodes.reverse()
             path_nodes = nodes
-            coords.extend(self._partial(ea, sa.frac, sf).tolist())
+            part = self._partial(ea, sa.frac, sf)
+            coords.extend(part.tolist())
             time_s += abs(sf - sa.frac) * self.e_time[ea]
             length += abs(sf - sa.frac) * self.e_len[ea]
+            piece(ea, part, abs(sf - sa.frac) * self.e_len[ea])
             for u, v in zip(nodes[:-1], nodes[1:]):
                 k = np.searchsorted(self.arc_key, u * self.nv + v)
                 e = int(self.arc_eid[k])
@@ -350,9 +388,12 @@ class Router:
                     c = c[::-1]
                 coords.extend(c.tolist())
                 time_s += self.e_time[e]; length += self.e_len[e]
-            coords.extend(self._partial(eb, ef, sb.frac).tolist())
+                piece(e, c, self.e_len[e])
+            part = self._partial(eb, ef, sb.frac)
+            coords.extend(part.tolist())
             time_s += abs(ef - sb.frac) * self.e_time[eb]
             length += abs(ef - sb.frac) * self.e_len[eb]
+            piece(eb, part, abs(ef - sb.frac) * self.e_len[eb])
 
         sig_nodes = [n for n in path_nodes if self.v_signal[n]]
         # lyskryds = antal skift ind i en ny klynge af signalnoder langs ruten
@@ -387,4 +428,5 @@ class Router:
             "geometri": {"type": "LineString",
                          "coordinates": [[round(x, 6), round(y, 6)] for x, y in dedup]},
             "snap_m": [round(sa.dist_m, 1), round(sb.dist_m, 1)],
+            "vejvisning": directions(pieces, self.names, self.coslat),
         }
