@@ -51,6 +51,7 @@ export function gpxFilename(fra: string, til: string): string {
   const slug = (s: string) =>
     s
       .toLowerCase()
+      .normalize("NFD").replace(/a\u030a/g, "å").replace(/[\u0300-\u036f]/g, "")
       .replace(/^nær /, "")
       .replace(/[^a-z0-9æøå]+/g, "-").replace(/^-|-$/g, "")
       .slice(0, 40).replace(/-$/, "");

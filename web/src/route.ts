@@ -543,7 +543,8 @@ function downloadGpx(u: Route, a: Addr, b: Addr): void {
   document.body.append(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // iOS Safari læser blobben først, når download-arket vises, så frigiv den sent
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function verdictHtml(u: Route): string {

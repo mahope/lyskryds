@@ -33,4 +33,13 @@ test("filnavn er læsbart og beholder æøå", () => {
     "lyskryds-torvet-1-5800-nyborg-til-østergade-1-5500-middelfart.gpx");
   assert.equal(gpxFilename("Nær Ågade 2", "Vej ved 55,38383° N"), "lyskryds-ågade-2-til-vej-ved-55-38383-n.gpx");
   assert.equal(gpxFilename("", "???"), "lyskryds-fra-til-til.gpx");
+  assert.equal(gpxFilename("H.C. Andersens Allé 1", "Ærøvej 2"), "lyskryds-h-c-andersens-alle-1-til-ærøvej-2.gpx");
+});
+
+test("elementerne står i GPX 1.1-skemaets rækkefølge", () => {
+  const g = routeGpx(input);
+  const pos = ["<metadata>", "<wpt ", "<trk>"].map((t) => g.indexOf(t));
+  assert.ok(pos.every((p) => p > 0));
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos);
+  assert.ok(g.lastIndexOf("<wpt ") < g.indexOf("<trk>"));
 });
