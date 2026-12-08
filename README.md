@@ -107,7 +107,9 @@ Endpoints:
 - `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`.
   Søgningen bruger et SQLite FTS5-indeks: ordene kan stå i vilkårlig rækkefølge
-  ("Odense Vestergade 10", "5000 Vestergade"), et firecifret tal er et postnummer,
+  ("Odense Vestergade 10", "5000 Vestergade"), et firecifret tal er et postnummer
+  (tal efter husnummeret matcher postnummeret, mens det skrives), veje hvis navn
+  begynder med et søgeord kommer først,
   "skt" matcher "Sankt", og accenter ignoreres ("alle" finder "Allé"). Uden husnummer
   vises hver vej én gang. Indekset bygges i Docker-imaget
   (`python -m api.geocode data/fyn/addresses.tsv.gz data/fyn/addresses.sqlite`, ca.

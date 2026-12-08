@@ -70,3 +70,23 @@ def test_faerdigbygget_fil_bruges_og_foraeldet_genbygges(tmp_path):
     idx2 = AddressIndex(tsv, db)
     assert tekster(idx2, "nyvej") == ["Nyvej 2, 5000 Odense C"]
     assert tekster(idx2, "testvej") == []
+
+
+def test_delvist_postnummer_efter_husnummer(idx):
+    for q in ["Vestergade 10, 5", "Vestergade 10, 50", "Vestergade 10, 500", "Vestergade 10, 5000"]:
+        assert "Vestergade 10, 5000 Odense C" in tekster(idx, q, n=8), q
+
+
+def test_veje_der_begynder_med_ordet_kommer_foerst(idx):
+    assert tekster(idx, "odense")[0].startswith("Odense")
+    assert tekster(idx, "svendborg")[0].startswith("Svendborg")
+
+
+def test_fil_uden_meta_genbygges(tmp_path):
+    tsv = tmp_path / "a.tsv.gz"
+    with gzip.open(tsv, "wt", encoding="utf-8") as f:
+        f.write("Testvej\t1\t5000\tOdense C\t10.0\t55.0\n")
+    db = tmp_path / "a.sqlite"
+    with sqlite3.connect(db) as c:
+        c.execute("CREATE TABLE x (y)")
+    assert tekster(AddressIndex(tsv, db), "testvej 1") == ["Testvej 1, 5000 Odense C"]

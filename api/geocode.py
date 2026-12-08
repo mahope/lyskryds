@@ -106,7 +106,10 @@ class AddressIndex:
         conn = None
         if db_path.exists():
             conn = sqlite3.connect(f"file:{db_path}?mode=ro&immutable=1", uri=True, check_same_thread=False)
-            meta = dict(conn.execute("SELECT k, v FROM meta").fetchall())
+            try:
+                meta = dict(conn.execute("SELECT k, v FROM meta").fetchall())
+            except sqlite3.DatabaseError:
+                meta = {}  # ikke et indeks fra build(): byg et nyt
             if meta.get("schema") != SCHEMA_VERSION or meta.get("tsv") != _digest(path):
                 conn.close()
                 conn = None  # forældet indeks: byg et nyt i hukommelsen
@@ -147,12 +150,14 @@ class AddressIndex:
         for t in tokens:
             if re.fullmatch(r"[1-9]\d{3}", t):
                 postcodes.append(t)  # firecifret tal = postnummer (husnumre over 999 er sjældne)
+            elif houses and t.isdigit() and len(t) < 4:
+                postcodes.append(t)  # tal efter husnummeret: et postnummer, der skrives endnu
             elif t[0].isdigit():
                 houses.append(t)
             else:
                 words.append(t)
         parts = [_fts_term(w) for w in words]
-        parts += [_fts_term(p, "postcode", prefix=False) for p in postcodes]
+        parts += [_fts_term(p, "postcode", prefix=len(p) < 4) for p in postcodes]
         table = "street"
         if houses:
             table = "addr"
@@ -161,10 +166,19 @@ class AddressIndex:
         if not match:
             return []
         cols = "t.id, t.street, t.postcode, t.city, t.tekst, t.lon, t.lat" + (", t.house" if houses else "")
+        sql = (f"SELECT {cols} FROM {table}_fts f JOIN {table} t ON t.id = f.rowid "
+               f"WHERE {table}_fts MATCH ? ORDER BY f.rowid LIMIT {_CANDIDATES}")
+        # Kandidaterne kommer i vej-rækkefølge og skæres ved _CANDIDATES. Hent derfor først
+        # dem, hvor vejnavnet matcher et søgeord, så "odense" ikke drukner i veje i Odense.
+        street_terms = [t for t in (_fts_term(w, "street") for w in words) if t]
+        queries = [f"({match}) AND ({' OR '.join(street_terms)})"] if street_terms else []
+        rows, seen = [], set()
         try:
-            rows = self._query(
-                f"SELECT {cols} FROM {table}_fts f JOIN {table} t ON t.id = f.rowid "
-                f"WHERE {table}_fts MATCH ? ORDER BY f.rowid LIMIT {_CANDIDATES}", (match,))
+            for m in queries + [match]:
+                for r in self._query(sql, (m,)):
+                    if r[0] not in seen:
+                        seen.add(r[0])
+                        rows.append(r)
         except sqlite3.OperationalError:
             return []  # fx et søgeord, FTS5 ikke kan parse
 
