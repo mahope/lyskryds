@@ -558,6 +558,7 @@ export function setupRoute(
       if (!btn.isConnected) return;
       if (outcome === "copied") {
         toast.textContent = "Link kopieret";
+        toast.scrollIntoView({ block: "nearest" });
         shareTimer = window.setTimeout(() => { toast.textContent = ""; }, 3000);
       } else if (outcome === "manual") {
         input.value = data.url;
