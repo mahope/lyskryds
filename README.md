@@ -17,7 +17,7 @@ To ting:
 - Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre. Se [måling](#api-hukommelse).
 - Del ruten (#28): del via telefonens delingsmenu eller kopiér rutelinket.
 - HTTP-cache (#37): hashede filer caches i et år, HTML genvalideres, og ø-data og API-svar understøtter ETag og 304.
-- Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Sæt `FORWARDED_ALLOW_IPS` til Traefiks betroede IP/CIDR (standard: `127.0.0.1,::1`, aldrig `*`).
+- Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Klient-IP'en læses af uvicorn fra `X-Forwarded-For`; Docker-imaget stoler på alle proxyer (`--forwarded-allow-ips=*`), fordi containeren kun kan nås gennem Traefik. Uden det ville alle besøgende dele Traefiks IP og ét fælles budget. En forfalsket header kan omgå grænsen, men ikke andet.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
