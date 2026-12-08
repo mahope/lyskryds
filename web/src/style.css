@@ -128,6 +128,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
   border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: inherit; font-weight: 650;
 }
 .popup-action:hover { background: var(--ink); color: #fff; }
+.popup-link { display: inline-block; margin-top: 4px; padding: 12px 0; font-weight: 650; }
 
 .field.is-set input { background: #fbfcfc; }
 

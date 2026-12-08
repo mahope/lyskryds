@@ -22,6 +22,7 @@ To ting:
 - M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
   nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
   for at se dens størrelse.
+- Klik på et lyskryds for at se nærmeste adresse, antal signalnoder og et link til OpenStreetMap (#27).
 - M3: A→B-ruten. Du vælger to adresser via autocomplete, og ruten med færrest
   lyskryds vises sammen med den hurtigste almindelige rute til sammenligning.
 - Prisen for at undgå lyskryds (#23): én linje over ruterne, fx "Uden lyskryds: 3 min og
