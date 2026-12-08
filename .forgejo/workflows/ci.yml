@@ -1,0 +1,40 @@
+name: CI
+
+# alle grene: der merges direkte til main uden PR, så porten er kørslen på grenen
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    # API, routing, pipeline-output og fliser: hele pytest-suiten mod data/fyn
+    runs-on: docker
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # uv henter selv Python 3.14 (.python-version) og installerer efter uv.lock
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+      # kun pyflakes-reglerne (ubrugte imports, udefinerede navne); repoet har ingen stilregler
+      - run: uvx ruff check --select F api pipeline tests
+
+  web:
+    # frontend: TypeScript, Vite-build og modultests (node --test)
+    runs-on: docker
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@12.23.0  # som packageManager i web/package.json og Dockerfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
