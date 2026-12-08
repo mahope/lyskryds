@@ -24,6 +24,7 @@ from api.compress import BR_STATIC, Encoded, respond
 from api.geocode import AddressIndex
 from api.insight import compute as compute_insight
 from api.routing import Router
+from api.tiles import TILE_ZOOMS, IslandTiles
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data" / "fyn"))
@@ -34,11 +35,13 @@ log = logging.getLogger("lyskryds")
 STATS: dict | None = None
 ROUTER: Router | None = None
 ADDR: AddressIndex | None = None
+TILES: IslandTiles | None = None
 READY = False  # først True, når data er loadet og routeren er varmet op
 DATA_FILES = ("islands.geojson", "signals.geojson")
 DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
+WARM_TILES = os.environ.get("WARM_TILES", "1") != "0"  # forvarm ø-fliserne efter opstart (slås fra i tests)
 MAX_SNAP_M = 3000  # længere fra vejnettet end det ligger punktet uden for regionen
 
 
@@ -58,7 +61,7 @@ BUILD = build_fingerprint()
 
 def load_data() -> None:
     """Loader graf, adresseindeks og statistik i memory og varmer routeren op."""
-    global STATS, ROUTER, ADDR, READY
+    global STATS, ROUTER, ADDR, TILES, READY
     READY = False
     t0 = time.perf_counter()
     if (DATA_DIR / "stats.json").exists():
@@ -68,6 +71,9 @@ def load_data() -> None:
         ROUTER.warmup()
     if (DATA_DIR / "addresses.tsv.gz").exists():
         ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
+    if (DATA_DIR / "islands.geojson").exists():
+        TILES = IslandTiles(DATA_DIR / "islands.geojson")
+    _tile_cached.cache_clear()
     files = {}
     for name in DATA_FILES:
         path = DATA_DIR / name
@@ -87,6 +93,13 @@ def load_data() -> None:
 
 def _brotli_data(files: dict) -> None:
     """Brotli-komprimér datafilerne én gang; indtil da får klienterne gzip."""
+    # Ø-fliserne: oversigten og mellemniveauet tager et par sekunder at forenkle; de
+    # laves her, så de første besøgende får dem færdige og brotli-komprimerede.
+    if TILES is not None and WARM_TILES:
+        keys = [(None, 0, 0)] + [(z, x, y) for z in sorted(TILE_ZOOMS) for (x, y) in TILES.by_tile[z]]
+        for key in keys:
+            _tile_cached(*key).variant("br")
+    # /data/islands.geojson bruges ikke længere af kortet, men kan stadig hentes
     for enc, _ in files.values():
         enc.variant("br")
 
@@ -231,6 +244,45 @@ def opland(request: Request, p: str = Query(..., description="lon,lat"),
     if min is not None and min not in OPLAND_MINUTTER:
         raise HTTPException(400, f"min skal være en af {', '.join(map(str, OPLAND_MINUTTER))}")
     return respond(request, _opland_cached(lon, lat, min), {"Cache-Control": "public, max-age=3600"})
+
+
+@lru_cache(maxsize=256)
+def _tile_cached(z: int | None, x: int, y: int) -> Encoded:
+    fc = TILES.overview() if z is None else TILES.tile(z, x, y)
+    return Encoded(json.dumps(fc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                   "application/geo+json", br_quality=BR_STATIC)
+
+
+def _tile_response(request: Request, z: int | None, x: int = 0, y: int = 0):
+    if TILES is None:
+        raise HTTPException(503, "Ø-data mangler")
+    # brotli (kvalitet 11) laves i baggrunden; indtil da gzip
+    return respond(request, _tile_cached(z, x, y), {"Cache-Control": "public, max-age=3600"}, lazy_br=False)
+
+
+@app.get("/api/oer/oversigt")
+def oer_oversigt(request: Request):
+    """Alle øer, forenklet til kortzoom under 9 (#4)."""
+    return _tile_response(request, None)
+
+
+@app.get("/api/oer/indeks")
+def oer_indeks():
+    """Km vej pr. ø-id (km[id]) og fliserne med indhold pr. flise-zoom, så kortet kender
+    øernes størrelse og kun henter fliser, der findes."""
+    if TILES is None:
+        raise HTTPException(503, "Ø-data mangler")
+    return JSONResponse(TILES.index(), headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/oer/{z}/{x}/{y}")
+def oer_flise(request: Request, z: int, x: int, y: int):
+    """Øernes linjer i én web-mercator-flise (#8): z=9 let forenklet, z=11 fuld detalje."""
+    if z not in TILE_ZOOMS:
+        raise HTTPException(400, f"z skal være en af {', '.join(map(str, sorted(TILE_ZOOMS)))}")
+    if not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(400, "x/y uden for flisenettet")
+    return _tile_response(request, z, x, y)
 
 
 @lru_cache(maxsize=1)

@@ -6,6 +6,7 @@ import "@fontsource-variable/overpass";
 import "./style.css";
 import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
+import { tileZoomFor, tilesFor } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, totals } from "./util";
 
 // Farver til de mindre øer. Nabo-øer har forskelligt indeks c (pipeline/greedy_colors).
@@ -152,16 +153,60 @@ map.on("load", async () => {
 
   setupRoute(map, { setSheet });
 
-  // Øerne hentes selv, så størrelsen pr. ø kan slås op i ruteresultatet.
-  try {
-    const gj = (await (await fetch("/data/islands.geojson")).json()) as GeoJSON.FeatureCollection;
-    for (const f of gj.features) {
-      const p = f.properties as { id: number; km: number };
-      islandKm.set(p.id, p.km);
+  // Øerne hentes i fliser efter zoom (#4, #8): forenklet oversigt langt ude, fliser for
+  // udsnittet tættere på. Indekset giver øernes størrelse (til ruteresultatet) og
+  // hvilke fliser der findes.
+  const islandSrc = map.getSource("islands") as maplibregl.GeoJSONSource;
+  const loaded = new Map<string, Promise<GeoJSON.Feature[]>>();
+  const existing = new Set<string>();
+  const hint = document.querySelector(".hint")!;
+  const hintText = hint.textContent;
+  const islandsFailed = () => { hint.textContent = "Øerne kunne ikke hentes. Prøv at flytte kortet eller genindlæse siden."; };
+  const fetchTile = (key: string) => {
+    let p = loaded.get(key);
+    if (!p) {
+      p = fetch(key === "oversigt" ? "/api/oer/oversigt" : `/api/oer/${key}`)
+        .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : Promise.reject(new Error(String(r.status)))))
+        .then((fc) => fc.features);
+      p.catch(() => loaded.delete(key)); // prøv igen ved næste flytning
+      loaded.set(key, p);
     }
-    (map.getSource("islands") as maplibregl.GeoJSONSource).setData(gj);
+    return p;
+  };
+  let shown = "";
+  let tileSeq = 0;
+  async function refreshIslands() {
+    const z = tileZoomFor(map.getZoom());
+    const b = map.getBounds();
+    const keys = z === null ? ["oversigt"]
+      : tilesFor({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, z, existing);
+    const sig = keys.join(",");
+    const my = ++tileSeq; // også når udsnittet allerede vises: en ældre hentning må ikke vinde
+    if (sig === shown) return;
+    try {
+      const parts = await Promise.all(keys.map(fetchTile));
+      if (my !== tileSeq) return; // kortet er flyttet videre imens
+      islandSrc.setData({ type: "FeatureCollection", features: parts.flat() });
+      shown = sig;
+      hint.textContent = hintText;
+    } catch {
+      if (my === tileSeq) islandsFailed();
+    }
+  }
+  let moveTimer = 0;
+  try {
+    const r = await fetch("/api/oer/indeks");
+    if (!r.ok) throw new Error(String(r.status));
+    const idx = (await r.json()) as { km: number[]; fliser: Record<string, [number, number][]> };
+    idx.km.forEach((km, id) => islandKm.set(id, km));
+    for (const [z, list] of Object.entries(idx.fliser)) for (const [x, y] of list) existing.add(`${z}/${x}/${y}`);
+    map.on("moveend", () => {
+      clearTimeout(moveTimer);
+      moveTimer = window.setTimeout(refreshIslands, 120);
+    });
+    await refreshIslands();
   } catch {
-    document.querySelector(".hint")!.textContent = "Øerne kunne ikke hentes. Prøv at genindlæse siden.";
+    islandsFailed();
   }
 });
 
