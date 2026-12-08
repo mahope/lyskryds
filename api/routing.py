@@ -69,6 +69,13 @@ class Router:
         self.pt_edge = np.repeat(np.arange(len(self.e_u)), n_pts)
         self.tree = cKDTree(self._xy(self.g_lon, self.g_lat))
 
+    def warmup(self) -> None:
+        """Ét rutekald i begge moduser, så første rigtige kald ikke betaler opstartsomkostninger."""
+        a = (float(self.v_lon[0]), float(self.v_lat[0]))
+        b = (float(self.v_lon[self.nv // 2]), float(self.v_lat[self.nv // 2]))
+        for avoid in (True, False):
+            self.route(a, b, avoid=avoid)
+
     def _xy(self, lon, lat):
         lon = np.asarray(lon, dtype=np.float64); lat = np.asarray(lat, dtype=np.float64)
         return np.column_stack([np.radians(lon) * self.coslat * EARTH_R, np.radians(lat) * EARTH_R])
