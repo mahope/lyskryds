@@ -15,6 +15,19 @@ To ting:
 ## Status
 
 - M0: skelet, Dockerfile og en "det virker"-side.
+- M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
+
+### Ø-statistik, Fyn (OSM-udtræk 2026-12-08)
+
+| | |
+|---|---|
+| Lyskryds (klynger af signalnoder inden for 40 m) | 346 |
+| Signalnoder på kørbare veje | 2.395 |
+| Kørbart vejnet | 8.554 km |
+| Lyskryds-fri øer | 452 (98 over 1 km vej) |
+| Største ø | 6.815 km vej (80 % af nettet) |
+| Næststørste øer | 681, 247, 221, 74 km |
+| Mindste ø | 3 m (et stykke mellem to lyskryds) |
 
 ## Kør det
 
@@ -46,9 +59,50 @@ Miljøvariabler:
 Endpoints: `GET /api/health`, `GET /api/stats`, `GET /data/islands.geojson`,
 `GET /data/signals.geojson`.
 
+## Pipeline
+
+```sh
+curl -L -o raw/denmark-latest.osm.pbf https://download.geofabrik.de/europe/denmark-latest.osm.pbf
+uv sync --all-groups
+uv run --group pipeline python pipeline/build.py --pbf raw/denmark-latest.osm.pbf --region fyn --out data/fyn
+```
+
+pbf'en streames med pyosmium; nodekoordinater ligger i et disk-indeks
+(`sparse_file_array`), og vejdata i kompakte arrays. Fyn tager ca. 3 min og
+ca. 1 GB RAM (hele Danmark læses, men kun Fyn gemmes). Regionen er en polygon i
+`pipeline/regions.py` (i stedet for `osmium extract`, som ikke er installeret).
+
+Output i `data/<region>/`:
+- `graph.npz`: routing-graf med knuder (kryds, vejender, signalnoder) og kanter
+  med længde, rejsetid, ensretning, ø-id og forenklet geometri.
+- `islands.geojson`: én MultiLineString pr. ø (id efter størrelse; farveindeks
+  `c` er valgt, så nabo-øer får forskellig farve; `id=-1` er stumper mellem to signaler).
+- `signals.geojson`: ét punkt pr. lyskryds (klynge).
+- `addresses.tsv.gz`: adressepunkter til søgningen.
+- `stats.json`: tallene ovenfor.
+
+### Valg og definitioner
+- **Kørbare veje:** `highway` ∈ motorway, trunk, primary, secondary, tertiary,
+  unclassified, residential, living_street + `*_link`. `service`, private veje
+  (`access`/`motor_vehicle`/`motorcar` = no/private) og `area=yes` er udeladt.
+- **Ensretning:** `oneway=yes/1/true/-1`; motorvej og rundkørsler er implicit ensrettede.
+- **Rejsetid:** `maxspeed` (inkl. `DK:urban/rural/motorway`) eller en default pr.
+  vejtype, ganget med 0,8 (0,9 på motorvej) for kryds og trafik.
+- **Lyskryds:** noder med `highway=traffic_signals`. Fodgængerlys
+  (`crossing=traffic_signals` / `crossing:signals=yes`) tæller også, men kun når
+  de ligger på en kørbar vej, for et rødt lys stopper bilen uanset formålet.
+  Lys på rene fortove og stier påvirker intet, fordi de ikke er i vejnettet.
+- **Lyskryds vs. signalnoder:** OSM tegner ofte ét kryds som flere signalnoder
+  (én pr. tilkørsel). Noder inden for 40 m samles til ét lyskryds til tælling og visning.
+- **Øer:** signalnoderne fjernes, og resten af grafen deles i sammenhængende
+  komponenter (uden hensyn til ensretning, dvs. svag sammenhæng).
+
 ## Data
-- Vejnet og lyskryds: OpenStreetMap (Geofabrik `denmark-latest.osm.pbf`).
-  Lyskryds = OSM-noder med `highway=traffic_signals` på det kørbare vejnet.
+- Vejnet og lyskryds: OpenStreetMap (Geofabrik `denmark-latest.osm.pbf`),
+  © OpenStreetMap-bidragydere, ODbL.
+- Adresser: OSM-adressepunkter fra samme udtræk. DAWA (`dawa.aws.dk`) lukkede
+  1/10-2026, og Dataforsyningens afløser kræver token. De danske OSM-adresser er
+  importeret fra DAR og dækker det samme.
 - Basemap: OpenFreeMap eller anden nøglefri MapLibre-style.
 
 ## Teknik
