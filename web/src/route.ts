@@ -1,5 +1,5 @@
 import * as maplibregl from "maplibre-gl";
-import { esc, fmtDist, fmtKm, fmtTime, islandKm, mapPadding, nf, plural, reducedMotion } from "./util";
+import { esc, fmtDist, fmtKm, fmtTime, islandKm, isMobile, mapPadding, nf, plural, reducedMotion } from "./util";
 
 type Addr = { tekst: string; lon: number; lat: number };
 type Key = "fra" | "til";
@@ -223,7 +223,7 @@ function markerEl(key: Key): HTMLElement {
   return el;
 }
 
-export function setupRoute(map: maplibregl.Map): void {
+export function setupRoute(map: maplibregl.Map, opts: { setSheet: (open: boolean) => void }): void {
   const form = document.getElementById("route-form") as HTMLFormElement;
   const go = document.getElementById("go") as HTMLButtonElement;
   const result = document.getElementById("result")!;
@@ -267,6 +267,60 @@ export function setupRoute(map: maplibregl.Map): void {
     fra: new maplibregl.Marker({ element: markerEl("fra") }),
     til: new maplibregl.Marker({ element: markerEl("til") }),
   };
+  // ---- Vælg Fra/Til ved at klikke på kortet (nålen i feltet). Fra efterfølges af Til.
+  const hint = document.getElementById("pick-hint")!;
+  const pickBtns = [...document.querySelectorAll<HTMLButtonElement>("button.pick")];
+  let picking: Key | null = null;
+  let pickBusy = false;
+  const label = (k: Key) => (k === "fra" ? "Fra" : "Til");
+  const setPicking = (k: Key | null) => {
+    picking = k;
+    document.body.classList.toggle("is-picking", !!k);
+    map.getCanvas().style.cursor = k ? "crosshair" : "";
+    for (const b of pickBtns) b.setAttribute("aria-pressed", String(b.dataset.pick === k));
+    hint.hidden = !k;
+    hint.textContent = k ? `Klik på kortet for at vælge ${label(k)}. Esc annullerer.` : "";
+    // På mobil dækker bundarket kortet, mens man vælger
+    if (isMobile()) opts.setSheet(!k);
+  };
+  for (const b of pickBtns)
+    b.addEventListener("click", () => setPicking(picking === b.dataset.pick ? null : (b.dataset.pick as Key)));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && picking) setPicking(null);
+  });
+  // En markør sat fra kortet hører til feltets værdi; skrives der i feltet, fjernes den
+  for (const k of ["fra", "til"] as const)
+    fields[k].input.addEventListener("input", () => {
+      if (!last) markers[k].remove();
+    });
+  map.on("click", async (e) => {
+    const k = picking;
+    if (!k || pickBusy) return;
+    pickBusy = true;
+    hint.textContent = "Finder nærmeste vej…";
+    try {
+      const r = await fetch(`/api/punkt?p=${e.lngLat.lng.toFixed(6)},${e.lngLat.lat.toFixed(6)}`);
+      if (r.status === 422) {
+        hint.textContent = "Der er ingen vej i nærheden. Klik tættere på en vej på Fyn.";
+        return;
+      }
+      if (!r.ok) throw new Error(String(r.status));
+      const pt = (await r.json()) as Addr;
+      fields[k].set({ tekst: pt.tekst, lon: pt.lon, lat: pt.lat });
+      markers[k].setLngLat([pt.lon, pt.lat]).addTo(map);
+      const other: Key = k === "fra" ? "til" : "fra";
+      if (k === "fra" && !fields.til.chosen) setPicking("til");
+      else {
+        setPicking(null);
+        if (fields[other].chosen) void calc();
+      }
+    } catch {
+      hint.textContent = "Punktet kunne ikke slås op. Prøv igen.";
+    } finally {
+      pickBusy = false;
+    }
+  });
+
   const layersFor = { uden: ["route-free-casing", "route-free-halo", "route-free"], normal: ["route-fast-casing", "route-fast"] };
   let last: { d: RouteResponse; a: Addr; b: Addr } | null = null;
   const visible = { uden: true, normal: true };

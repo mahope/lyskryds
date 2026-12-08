@@ -98,6 +98,28 @@ input[type="text"]::placeholder { color: #6b7380; }
 input[type="text"]:hover { border-color: var(--ink-2); }
 input[type="text"]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px rgb(10 122 69 / 0.35); }
 input[aria-invalid="true"] { border-color: var(--error); }
+.combo input[type="text"] { padding-right: 52px; }
+
+/* Nål i feltet: vælg Fra/Til ved at klikke på kortet */
+.pick {
+  position: absolute; top: 2px; right: 2px; width: 44px; height: 44px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  display: grid; place-items: center; color: var(--muted);
+}
+.pick:hover { color: var(--ink); background: var(--wash); }
+.pick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.pick[aria-pressed="true"] { color: #fff; background: var(--go); }
+.pick[aria-pressed="true"] svg { stroke: #fff; }
+.pick-hint {
+  position: fixed; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100vw - 32px); padding: 10px 16px 8px; border-radius: 22px;
+  background: var(--ink); color: #fff; font-size: 14px; font-weight: 650;
+  box-shadow: 0 4px 16px rgb(20 23 28 / 0.25); pointer-events: none;
+}
+.pick-hint[hidden] { display: none; }
+@media (min-width: 721px) {
+  .pick-hint { left: calc(var(--panel-w) + (100vw - var(--panel-w)) / 2); }
+}
 .field.is-set input { background: #fbfcfc; }
 
 .field-msg { margin: 4px 0 0; font-size: 14px; color: var(--error); }

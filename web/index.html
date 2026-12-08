@@ -10,6 +10,7 @@
   </head>
   <body>
     <div id="map" role="region" aria-label="Kort over Fyn med lyskryds-fri øer og ruten"></div>
+    <div id="pick-hint" class="pick-hint" role="status" hidden></div>
 
     <aside id="panel">
       <header class="masthead">
@@ -38,6 +39,9 @@
                 <input id="fra" name="fra" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
                   aria-controls="fra-list" aria-describedby="fra-msg" autocomplete="off" autocapitalize="words"
                   spellcheck="false" enterkeyhint="next" placeholder="Fx Vestergade 10, Odense" />
+                <button type="button" class="pick" data-pick="fra" aria-pressed="false" aria-label="Vælg Fra på kortet" title="Vælg Fra på kortet">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z" /><circle cx="10" cy="8.6" r="2" /></svg>
+                </button>
                 <div class="dropdown" hidden>
                   <ul id="fra-list" role="listbox" aria-label="Adresseforslag til Fra"></ul>
                   <p class="dropdown-status" role="status"></p>
@@ -56,6 +60,9 @@
                 <input id="til" name="til" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
                   aria-controls="til-list" aria-describedby="til-msg" autocomplete="off" autocapitalize="words"
                   spellcheck="false" enterkeyhint="go" placeholder="Fx Torvet 1, Nyborg" />
+                <button type="button" class="pick" data-pick="til" aria-pressed="false" aria-label="Vælg Til på kortet" title="Vælg Til på kortet">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z" /><circle cx="10" cy="8.6" r="2" /></svg>
+                </button>
                 <div class="dropdown" hidden>
                   <ul id="til-list" role="listbox" aria-label="Adresseforslag til Til"></ul>
                   <p class="dropdown-status" role="status"></p>
@@ -84,7 +91,7 @@
             <li><span class="key key-stub" aria-hidden="true"></span><span>Korte stumper mellem to lyskryds</span></li>
             <li><span class="key key-signal" aria-hidden="true"></span><span>Lyskryds</span></li>
           </ul>
-          <p class="hint">Klik på en vej for at se, hvor stor øen er.</p>
+          <p class="hint">Klik på en vej for at se, hvor stor øen er. Med nålen i et adressefelt kan du vælge Fra og Til direkte på kortet.</p>
         </section>
 
         <div class="layer-toggle">

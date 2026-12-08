@@ -9,9 +9,14 @@ from __future__ import annotations
 
 import bisect
 import gzip
+import math
 import re
 from pathlib import Path
 
+import numpy as np
+from scipy.spatial import cKDTree
+
+EARTH_R = 6371008.8
 _SPLIT = re.compile(r"[\s,]+")
 
 
@@ -41,6 +46,20 @@ class AddressIndex:
         self.search_words = [_SPLIT.split(_norm(t)) for t in self.text]
         self.lon = [r[6] for r in rows]
         self.lat = [r[7] for r in rows]
+        # KD-træ i meter (ækvidistant projektion) til omvendt opslag: nærmeste adresse
+        lon_a, lat_a = np.array(self.lon), np.array(self.lat)
+        self._coslat = math.cos(math.radians(float(lat_a.mean()))) if len(rows) else 1.0
+        self._tree = cKDTree(self._xy(lon_a, lat_a)) if len(rows) else None
+
+    def _xy(self, lon, lat) -> np.ndarray:
+        return np.column_stack([np.radians(lon) * self._coslat * EARTH_R, np.radians(lat) * EARTH_R])
+
+    def nearest(self, lon: float, lat: float) -> dict | None:
+        """Nærmeste adresse til et punkt: {tekst, lon, lat, afstand_m}."""
+        if self._tree is None:
+            return None
+        d, i = self._tree.query(self._xy(np.array([lon]), np.array([lat]))[0])
+        return {"tekst": self.text[i], "lon": self.lon[i], "lat": self.lat[i], "afstand_m": round(float(d), 1)}
 
     def __len__(self) -> int:
         return len(self.street)

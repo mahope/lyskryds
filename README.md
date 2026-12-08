@@ -31,6 +31,9 @@ To ting:
   søger-, ingen-træffer- og fejltilstand), og Fra/Til kan byttes. Ruten gemmes i
   URL'en (`?fra=lon,lat&til=lon,lat&ft=…&tt=…`), så den kan deles. På mobil er
   panelet et bundark, der kan klappes sammen.
+- Klik på kortet: nålen i et adressefelt sætter Fra eller Til ved et klik på
+  kortet. Klikket snappes til nærmeste vej og navngives efter nærmeste adresse;
+  efter Fra spørges der straks efter Til, og ruten beregnes. Esc annullerer.
 
 ### Rute-eksempler, Fyn
 
@@ -99,6 +102,9 @@ Endpoints:
   Docker-HEALTHCHECK følger den)
 - `GET /api/stats`
 - `GET /api/adresser?q=Vestergade 10 Odense`: adresseforslag `[{tekst, lon, lat}]`
+- `GET /api/punkt?p=lon,lat`: nærmeste punkt på vejnettet til et klik: `{lon, lat, vej_m,
+  tekst, adresse}`, hvor `tekst` er nærmeste adresse (inden for 60 m), "Nær …" (inden
+  for 300 m) eller koordinaterne. `422`, hvis punktet ligger over 3 km fra en vej
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
   `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
   `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)

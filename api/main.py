@@ -37,6 +37,7 @@ DATA_FILES = ("islands.geojson", "signals.geojson")
 DATA_CACHE: dict[str, tuple[Encoded, str]] = {}  # navn -> (komprimerbart indhold, Last-Modified)
 ROUTE_CACHE_SIZE = 256
 ROUTE_DECIMALS = 5  # ca. 1 m; nøglen til rute-cachen og koordinaterne ruten beregnes fra
+MAX_SNAP_M = 3000  # længere fra vejnettet end det ligger punktet uden for regionen
 
 
 def load_data() -> None:
@@ -111,7 +112,7 @@ def _route_cached(a: tuple[float, float], b: tuple[float, float]) -> Encoded:
     normal = ROUTER.route(a, b, avoid=False)
     if "fejl" in uden:
         raise HTTPException(422, uden["fejl"])
-    if max(uden["snap_m"]) > 3000:
+    if max(uden["snap_m"]) > MAX_SNAP_M:
         raise HTTPException(422, "Adressen ligger for langt fra vejnettet i regionen")
     body = json.dumps({"uden_lyskryds": uden, "normal": normal},
                       ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -129,6 +130,33 @@ def rute(request: Request, fra: str = Query(..., description="lon,lat"),
         raise HTTPException(400, "fra/til skal være 'lon,lat'")
     # Ruten afhænger kun af data i imaget, så den må gerne caches en time
     return respond(request, _route_cached(a, b), {"Cache-Control": "public, max-age=3600"})
+
+
+
+
+def _punkt_tekst(lon: float, lat: float, adr: dict | None) -> str:
+    if adr and adr["afstand_m"] <= 60:
+        return adr["tekst"]
+    if adr and adr["afstand_m"] <= 300:
+        return f"Nær {adr['tekst']}"
+    return f"Vej ved {lat:.5f}° N, {lon:.5f}° Ø".replace(".", ",")
+
+
+@app.get("/api/punkt")
+def punkt(p: str = Query(..., description="lon,lat, fx et klik på kortet")):
+    """Nærmeste punkt på vejnettet og en læsbar betegnelse (nærmeste adresse)."""
+    if ROUTER is None:
+        raise HTTPException(503, "Routing-graf mangler")
+    try:
+        lon, lat = _parse_lonlat(p)
+    except ValueError:
+        raise HTTPException(400, "p skal være 'lon,lat'")
+    vlon, vlat, s = ROUTER.snap_point(lon, lat)
+    if s.dist_m > MAX_SNAP_M:
+        raise HTTPException(422, "Punktet ligger for langt fra vejnettet i regionen")
+    adr = ADDR.nearest(vlon, vlat) if ADDR is not None else None
+    return {"lon": round(vlon, 6), "lat": round(vlat, 6), "vej_m": round(s.dist_m, 1),
+            "tekst": _punkt_tekst(vlon, vlat, adr), "adresse": adr}
 
 
 @app.get("/api/health")

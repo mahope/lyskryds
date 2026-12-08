@@ -98,12 +98,15 @@ map.on("load", async () => {
     popup.setLngLat(lngLat).setDOMContent(el).addTo(map);
   };
 
+  // Mens man vælger Fra/Til på kortet, går klikket til ruten i stedet for ø-info
+  const picking = () => document.body.classList.contains("is-picking");
   map.on("click", "signals", (e) => {
+    if (picking()) return;
     const n = (e.features?.[0]?.properties as { n: number } | undefined)?.n ?? 1;
     showPopup(e.lngLat, "Lyskryds", `Tegnet med ${nf.format(n)} signal${n === 1 ? "" : "er"} i OpenStreetMap.`);
   });
   map.on("click", "islands", (e) => {
-    if (map.queryRenderedFeatures(e.point, { layers: ["signals"] }).length) return;
+    if (picking() || map.queryRenderedFeatures(e.point, { layers: ["signals"] }).length) return;
     const p = e.features?.[0]?.properties as { id: number; km: number } | undefined;
     if (!p) return;
     if (p.id < 0) {
@@ -120,8 +123,8 @@ map.on("load", async () => {
     );
   });
   for (const layer of ["islands", "signals"]) {
-    map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
-    map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
+    map.on("mouseenter", layer, () => { if (!picking()) map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", layer, () => { if (!picking()) map.getCanvas().style.cursor = ""; });
   }
 
   const islandsToggle = document.getElementById("show-islands") as HTMLInputElement;
@@ -130,7 +133,7 @@ map.on("load", async () => {
     for (const l of ["islands", "island-sel", "signals"]) map.setLayoutProperty(l, "visibility", v);
   });
 
-  setupRoute(map);
+  setupRoute(map, { setSheet });
 
   // Øerne hentes selv, så størrelsen pr. ø kan slås op i ruteresultatet.
   try {

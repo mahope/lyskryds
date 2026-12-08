@@ -101,6 +101,12 @@ class Router:
         s, t = self.g_start[e], self.g_start[e + 1]
         return np.column_stack([self.g_lon[s:t], self.g_lat[s:t]]).astype(np.float64)
 
+    def snap_point(self, lon: float, lat: float) -> tuple[float, float, Snap]:
+        """Nærmeste punkt på vejnettet som (lon, lat, snap)."""
+        s = self.snap(lon, lat)
+        p = self._partial(s.edge, s.frac, s.frac)[0]
+        return float(p[0]), float(p[1]), s
+
     def snap(self, lon: float, lat: float) -> Snap:
         p = self._xy([lon], [lat])[0]
         # Nærmeste indekspunkt ligger d0 væk, så den nærmeste vej er højst d0 væk, og et
