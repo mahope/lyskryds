@@ -1,0 +1,72 @@
+{
+  "forside": [],
+  "rute": [],
+  "rute-skjult": [
+    {
+      "id": "color-contrast",
+      "nodes": [
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(1) > dt"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.93 (foreground color: #adb2b9, background color: #f2f4f6, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(1) > dd"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.87 (foreground color: #8e9194, background color: #f2f4f6, font size: 13.5pt (18px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(2) > dt"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.93 (foreground color: #adb2b9, background color: #f2f4f6, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(2) > dd"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.87 (foreground color: #8e9194, background color: #f2f4f6, font size: 13.5pt (18px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(3) > dt"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.93 (foreground color: #adb2b9, background color: #f2f4f6, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "target": [
+            ".is-fast > .r-stats > div:nth-child(3) > .is-some"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.03 (foreground color: #e5999c, background color: #f2f4f6, font size: 13.5pt (18px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ],
+  "indsigt": [
+    {
+      "id": "landmark-unique",
+      "nodes": [
+        {
+          "target": [
+            "section[aria-labelledby=\"frag-h\"]"
+          ],
+          "summary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable"
+        },
+        {
+          "target": [
+            "section[aria-labelledby=\"taet-h\"]"
+          ],
+          "summary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable"
+        },
+        {
+          "target": [
+            "section[aria-labelledby=\"alle-h\"]"
+          ],
+          "summary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable"
+        }
+      ]
+    }
+  ]
+}
