@@ -64,6 +64,25 @@ To ting:
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
+- Frontend-ydelse (#36): JS og CSS, inklusive kortets worker, komprimeres med
+  Brotli ved build. Klienter uden Brotli får som før gzip.
+
+### Første kort (#36)
+
+Lokal Playwright-måling mod Fyn, median af tre kolde mobilindlæsninger
+(390 × 844, CPU 4×, 1,6 Mbit/s ned, 750 kbit/s op, 150 ms forsinkelse).
+Korttiden måles ved MapLibres første fuldt tegnede grundkort (`load`).
+
+| Måling | Før | Efter |
+|---|---:|---:|
+| LCP | 540 ms | 532 ms |
+| Første tegnede kort | 13,98 s | 13,58 s |
+| JS inkl. worker, gzip | 460,4 kB | 460,4 kB |
+| JS inkl. worker, faktisk overført | 460,4 kB (gzip) | 379,9 kB (Brotli) |
+
+JS-overførslen er 17,5 % mindre; LCP er i praksis uændret. Målingen kan
+gentages med `node scripts/maal-frontend.cjs` (Playwright i Node-modulstien).
+Det er en lokal måling, ikke en måling af Cloudflares produktionscache.
 
 ### Rute-eksempler, Fyn
 
