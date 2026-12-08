@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { islandText } from "./island.ts";
+import { islandText, oplandText } from "./island.ts";
 
 const NB = " ";
 const base = { km: 1.2, andel: 0.0001, oer: 452, til_stoerre_oe: null, til_stor_oe: null };
@@ -29,4 +29,11 @@ test("nærmeste større ø er den store: nævnes én gang", () => {
 
 test("ingen vejforbindelse", () => {
   assert.ok(islandText({ ...base, oe: 3, km: 221 }).endsWith("Der er ingen vejforbindelse til den store ø."));
+});
+
+test("opland med og uden tidsloft", () => {
+  assert.equal(oplandText({ minutter: 10, km: 190.6, kanter: 1679, oe: 0 }), `191${NB}km vej inden for 10${NB}min uden lyskryds.`);
+  assert.equal(oplandText({ minutter: null, km: 525.5, kanter: 2114, oe: 1 }),
+    `Uden tidsloft: 526${NB}km vej, du kan nå herfra uden lyskryds.`);
+  assert.ok(oplandText({ minutter: 5, km: 0, kanter: 0, oe: -1 }).includes("ikke køre nogen vegne"));
 });

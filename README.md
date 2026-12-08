@@ -37,6 +37,11 @@ To ting:
 - Ø-info: under en valgt adresse står, hvilken lyskryds-fri ø den ligger på, hvor
   meget vej øen har, og hvor mange lyskryds, minutter og km der er til den nærmeste
   større ø og til den store ø.
+- Opland uden lyskryds: "Hvor langt når jeg herfra?" i ø-popup'en tegner de veje,
+  man kan nå fra punktet uden at køre gennem et lyskryds, inden for 5, 10, 20 eller
+  30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
+  undtagen den store ø). Ensretning tæller med, så
+  oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
@@ -127,6 +132,12 @@ Endpoints:
   distance_m, lyskryds}` for vejen til den nærmeste større ø hhv. den store ø, valgt med
   færrest lyskryds og derefter kortest tid (null på den store ø, på stumper og uden
   vejforbindelse, fx Ærø). Svarene caches som ruterne
+- `GET /api/opland?p=lon,lat&min=10`: oplandet uden lyskryds som GeoJSON-Feature med en
+  `MultiLineString` og `{minutter, km, kanter, oe, snap_m}`. `min` er 5, 10, 20 eller 30;
+  udeladt giver hele øen, men kun for øer op til 2.000 km vej (ellers `422`). Dijkstra
+  kører i grafen med lyskryds-straf og en grænse under straffen, og kanterne tegnes så
+  langt tiden rækker, helt hen til lyskrydset. Komprimeret og cachet som ruterne
+  (30 min fra Nyborg: ca. 0,3 s første gang, 170 KB med brotli)
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
   `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
   `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)

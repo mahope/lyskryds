@@ -162,6 +162,75 @@ class Router:
                             "distance_m": r["distance_m"], "lyskryds": r["lyskryds"]}
         return out
 
+    def reachable(self, lon: float, lat: float, max_s: float | None = None) -> dict:
+        """Lyskryds-frit opland: de veje, man kan køre ad fra punktet uden at passere en
+        lyskrydsnode, evt. inden for `max_s` sekunder.
+
+        Dijkstra kører i grafen med lyskryds-straf og en grænse under straffen (BIG), så
+        ingen sti gennem en lyskrydsnode kommer med. Ensretning respekteres. En kant er med
+        fra den nåede ende, så langt tiden rækker; man må køre helt hen til et lyskryds.
+        Returnerer {lines: [[[lon, lat], ...], ...], km, kanter, snap_m, oe}.
+        """
+        s = self.snap(lon, lat)
+        e0 = s.edge
+        limit = min(max_s if max_s is not None else math.inf, BIG * 0.5)
+        ow0 = int(self.e_ow[e0])
+        # startknuder: ender af startkanten, man må køre hen til (ikke ind i et lyskryds)
+        starts, cost = [], []
+        for node, f_end, ok in ((self.e_u[e0], 0.0, ow0 <= 0), (self.e_v[e0], 1.0, ow0 >= 0)):
+            t = abs(f_end - s.frac) * self.e_time[e0]
+            if ok and not self.v_signal[node] and t <= limit:
+                starts.append(int(node)); cost.append(t)
+        lines: list[list[list[float]]] = []
+        km = 0.0
+        # selve startkanten, så langt man kan nå direkte i hver tilladt retning (som
+        # intervaller af kanten; resten kan nås via en rundtur og lægges til nedenfor)
+        start_iv: list[tuple[float, float]] = []
+        for f_end, ok in ((0.0, ow0 <= 0), (1.0, ow0 >= 0)):
+            if not ok:
+                continue
+            span = abs(f_end - s.frac)
+            reach = span if self.e_time[e0] <= 0 else min(span, limit / self.e_time[e0])
+            f1 = s.frac + (reach if f_end > s.frac else -reach)
+            start_iv.append((min(s.frac, f1), max(s.frac, f1)))
+        dist = np.full(self.nv, np.inf)
+        if starts:
+            # én søgning pr. start (få knuder), min over starter inkl. startomkostning
+            d = dijkstra(self.g_signal, directed=True, indices=starts, limit=limit)
+            dist = np.min(np.atleast_2d(d) + np.array(cost)[:, None], axis=0)
+            dist[dist > limit] = np.inf
+        # Andel af hver kant, der nås fra u-enden (fa) og fra v-enden (fb), med ensretning
+        t = np.maximum(self.e_time, 1e-9)
+        with np.errstate(invalid="ignore"):
+            fa = np.where((self.e_ow >= 0) & np.isfinite(dist[self.e_u]), (limit - dist[self.e_u]) / t, 0.0)
+            fb = np.where((self.e_ow <= 0) & np.isfinite(dist[self.e_v]), (limit - dist[self.e_v]) / t, 0.0)
+        fa = np.clip(np.nan_to_num(fa, posinf=1.0), 0, 1); fb = np.clip(np.nan_to_num(fb, posinf=1.0), 0, 1)
+        # startkanten: foreningen af det direkte stykke og stykkerne fra enderne
+        start_iv += [(0.0, float(fa[e0])), (1.0 - float(fb[e0]), 1.0)]
+        merged: list[list[float]] = []
+        for a, b in sorted(iv for iv in start_iv if iv[1] > iv[0]):
+            if merged and a <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        for a, b in merged:
+            lines.append(np.round(self._partial(e0, a, b), 5).tolist())
+            km += (b - a) * self.e_len[e0] / 1000
+        fa[e0] = fb[e0] = 0.0
+        n_edges = 0
+        for e in np.nonzero((fa > 0) | (fb > 0))[0].tolist():
+            if fa[e] + fb[e] >= 1.0:
+                parts = [(0.0, 1.0)]
+            else:
+                parts = [(f0, f1) for f0, f1, f in ((0.0, fa[e], fa[e]), (1.0, 1.0 - fb[e], fb[e])) if f > 0]
+            for f0, f1 in parts:
+                coords = self.edge_coords(e) if (f0, f1) == (0.0, 1.0) else self._partial(e, f0, f1)
+                lines.append(np.round(coords, 5).tolist())
+                km += abs(f1 - f0) * self.e_len[e] / 1000
+            n_edges += 1
+        isl = int(self.e_island[e0]) if self.e_island is not None else None
+        return {"lines": lines, "km": round(km, 2), "kanter": n_edges, "snap_m": round(s.dist_m, 1), "oe": isl}
+
     def snap_point(self, lon: float, lat: float) -> tuple[float, float, Snap]:
         """Nærmeste punkt på vejnettet som (lon, lat, snap)."""
         s = self.snap(lon, lat)
