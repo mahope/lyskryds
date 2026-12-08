@@ -9,7 +9,9 @@ gå ud ad begge ender af kanten.
 
 from __future__ import annotations
 
+import heapq
 import math
+from array import array
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,7 +22,26 @@ from scipy.spatial import cKDTree
 
 BIG = 1.0e7  # sekunder (~116 døgn) pr. lyskrydsnode
 EARTH_R = 6371008.8
-SNAP_SPACING_M = 25.0  # max afstand mellem snap-indekspunkter langs en kant
+SNAP_SPACING_M = 25.0
+# A* (#1): højeste fart, en bue må have (buernes tid klemmes til mindst længde / VMAX, så
+# luftlinje / VMAX aldrig overvurderer resten af turen, og A* finder den bedste rute).
+VMAX_MS = 130 / 3.6
+# A* bruges, når luftlinjen er kortere end dette; længere ture udvider så stor en del af
+# grafen, at scipys Dijkstra (C) er hurtigere end en søgning i Python.
+ASTAR_MAX_M = 80_000.0
+# Sikkerhedsloft: når A* har udvidet så mange knuder, opgives den, og Dijkstra tager over.
+ASTAR_MAX_EXPANDED = 40_000
+# Lavere loft uden lyskryds: selv på samme ø kan ensretning tvinge ruten gennem et lyskryds
+# (fx Esbjerg-Kolding), og det opdager A* først efter at have udvidet hele den del af øen,
+# der kan nås uden lyskryds. En vellykket rute på 70 km bruger ca. 7.500 knuder.
+ASTAR_MAX_EXPANDED_UDEN = 15_000  # max afstand mellem snap-indekspunkter langs en kant
+
+
+def _arr(code: str, a: np.ndarray) -> array:
+    """numpy-array som array.array (samme bytes, ingen Python-objekt pr. element)."""
+    out = array(code)
+    out.frombytes(np.ascontiguousarray(a, dtype={"q": np.int64, "d": np.float64}[code]).tobytes())
+    return out
 
 
 @dataclass
@@ -71,7 +92,7 @@ class Router:
         eid = np.concatenate([ids[fwd], ids[bwd]])
         keep = src != dst
         src, dst, eid = src[keep], dst[keep], eid[keep]
-        t = np.maximum(self.e_time[eid], 0.01)
+        t = np.maximum(self.e_time[eid], np.maximum(self.e_len[eid] / VMAX_MS, 0.01))
         # behold kun den hurtigste af parallelle buer
         order = np.lexsort((t, dst, src))
         src, dst, eid, t = src[order], dst[order], eid[order], t[order]
@@ -83,6 +104,16 @@ class Router:
         sig = self.v_signal[dst].astype(np.float64)
         self.g_signal = csr_matrix((t + BIG * sig, (src, dst)), shape=(self.nv, self.nv))
         self.g_time = csr_matrix((t, (src, dst)), shape=(self.nv, self.nv))
+        # samme graf til A* som kompakte array-arrays (hurtig indeksering fra Python uden en
+        # Python-float pr. bue): fælles struktur, vægte med og uden lyskrydsstraf
+        assert (self.g_signal.indptr == self.g_time.indptr).all()
+        self._a_ptr = _arr("q", self.g_time.indptr)
+        self._a_idx = _arr("q", self.g_time.indices)
+        self._a_w = {True: _arr("d", self.g_signal.data), False: _arr("d", self.g_time.data)}
+        self._a_lon = _arr("d", np.radians(self.v_lon))
+        self._a_lat = _arr("d", np.radians(self.v_lat))
+        # cos ved den nordligste bredde: øst-vest-afstande undervurderes da overalt
+        self._h_cos = float(np.cos(np.radians(self.v_lat.max()))) if self.nv else 1.0
 
         # KD-træ til snapping over alle geometripunkter plus fortættede punkter, så der
         # højst er SNAP_SPACING_M mellem to indekspunkter langs enhver kant
@@ -286,6 +317,78 @@ class Router:
         pts = np.vstack([p0, c[i0 + 1:i1 + 1], p1])
         return pts if f0 <= f1 else pts[::-1]
 
+    def _astar(self, avoid: bool, starts: list, ends: list) -> tuple[float, int, int, list[int]] | None:
+        """A* med heapq og luftlinje / VMAX som heuristik (#1).
+
+        starts/ends: [(knude, omkostning, ...)]. Giver (omkostning, start-indeks, slutknude,
+        knuderne fra start til slut) eller None, hvis loftet over udvidede knuder nås."""
+        ptr, idx, w = self._a_ptr, self._a_idx, self._a_w[avoid]
+        lon, lat, cl = self._a_lon, self._a_lat, self._h_cos
+        k = 0.99 * EARTH_R / VMAX_MS  # 1 % margin til afrunding i kantlængderne
+        targets = [(lon[n], lat[n]) for n, *_ in ends]
+        ecost: dict[int, float] = {}
+        for n, c, *_ in ends:
+            ecost[n] = min(c, ecost.get(n, math.inf))
+        hyp = math.hypot
+
+        def h(v: int) -> float:
+            x, y = lon[v], lat[v]
+            return min(hyp((x - tx) * cl, y - ty) for tx, ty in targets) * k
+
+        g: dict[int, float] = {}
+        pred: dict[int, int] = {}
+        origin: dict[int, int] = {}
+        heap: list[tuple[float, float, int]] = []
+        for si, (n, c, *_) in enumerate(starts):
+            if c < g.get(n, math.inf):
+                g[n] = c; pred[n] = -1; origin[n] = si
+                heap.append((c + h(n), c, n))
+        heapq.heapify(heap)
+        push, pop = heapq.heappush, heapq.heappop
+        best, best_node, expanded = math.inf, -1, 0
+        cap = min(ASTAR_MAX_EXPANDED, ASTAR_MAX_EXPANDED_UDEN) if avoid else ASTAR_MAX_EXPANDED
+        while heap:
+            f, gu, u = pop(heap)
+            if f >= best:
+                break  # heuristikken overvurderer aldrig: intet i køen kan slå best
+            if gu > g[u]:
+                continue  # forældet indgang
+            expanded += 1
+            if expanded > cap:
+                return None
+            ec = ecost.get(u)
+            if ec is not None and gu + ec < best:
+                best, best_node = gu + ec, u
+            for i in range(ptr[u], ptr[u + 1]):
+                v = idx[i]
+                nc = gu + w[i]
+                if nc < g.get(v, math.inf):
+                    g[v] = nc; pred[v] = u
+                    push(heap, (nc + h(v), nc, v))
+        if best_node < 0:
+            return (math.inf, -1, -1, [])
+        nodes = [best_node]
+        while pred[nodes[-1]] >= 0:
+            nodes.append(pred[nodes[-1]])
+        nodes.reverse()
+        # startknuden er en af starts; find den med dette g (den der gav stien)
+        si = next(i for i, (n, c, *_) in enumerate(starts) if n == nodes[0] and c == g[nodes[0]])
+        return best, si, best_node, nodes
+
+    def _use_astar(self, avoid: bool, sa: "Snap", sb: "Snap", a, b) -> bool:
+        """A* når turen er kort, og (uden lyskryds) start og mål ligger på samme ø: så findes
+        en rute uden lyskryds, og A* holder sig inden for øen. Skal ruten gennem lyskryds,
+        udvider A* hele øen, fordi straffen ikke indgår i heuristikken; der er Dijkstra bedst."""
+        d = math.hypot((a[0] - b[0]) * self.coslat, a[1] - b[1]) * math.radians(1) * EARTH_R
+        if d > ASTAR_MAX_M:
+            return False
+        if not avoid:
+            return True
+        if self.e_island is None:
+            return False
+        ia, ib = int(self.e_island[sa.edge]), int(self.e_island[sb.edge])
+        return ia >= 0 and ia == ib
+
     def route(self, a: tuple[float, float], b: tuple[float, float], avoid: bool = True) -> dict:
         sa, sb = self.snap(*a), self.snap(*b)
         graph = self.g_signal if avoid else self.g_time
@@ -312,13 +415,22 @@ class Router:
             ow = self.e_ow[ea]
             if ow == 0 or (ow > 0 and sb.frac >= sa.frac) or (ow < 0 and sb.frac <= sa.frac):
                 best = (abs(sb.frac - sa.frac) * self.e_time[ea], None, None, None)
-        idx = [s[0] for s in starts]
-        dist, pred = dijkstra(graph, directed=True, indices=idx, return_predecessors=True)
-        for si, (snode, scost, sf) in enumerate(starts):
-            for enode, ecost, ef in ends:
-                c = scost + dist[si, enode] + ecost
-                if np.isfinite(c) and (best is None or c < best[0]):
-                    best = (c, si, enode, (sf, ef))
+        found = self._astar(avoid, starts, ends) if self._use_astar(avoid, sa, sb, a, b) else None
+        astar_nodes: list[int] | None = None
+        if found is not None:
+            c, si, enode, nodes = found
+            if np.isfinite(c) and (best is None or c < best[0]):
+                ef = min((e for e in ends if e[0] == enode), key=lambda e: e[1])[2]
+                best = (c, si, enode, (starts[si][2], ef))
+                astar_nodes = nodes
+        else:
+            idx = [s[0] for s in starts]
+            dist, pred = dijkstra(graph, directed=True, indices=idx, return_predecessors=True)
+            for si, (snode, scost, sf) in enumerate(starts):
+                for enode, ecost, ef in ends:
+                    c = scost + dist[si, enode] + ecost
+                    if np.isfinite(c) and (best is None or c < best[0]):
+                        best = (c, si, enode, (sf, ef))
         if best is None:
             return {"fejl": "Ingen rute fundet mellem de to punkter"}
 
@@ -331,13 +443,16 @@ class Router:
         else:
             si, enode, (sf, ef) = best[1], best[2], best[3]
             snode = starts[si][0]
-            nodes = [enode]
-            while nodes[-1] != snode:
-                p = pred[si, nodes[-1]]
-                if p < 0:
-                    return {"fejl": "Intern fejl i rutesporing"}
-                nodes.append(int(p))
-            nodes.reverse()
+            if astar_nodes is not None and best[1] is not None and astar_nodes[-1] == enode:
+                nodes = astar_nodes
+            else:
+                nodes = [enode]
+                while nodes[-1] != snode:
+                    p = pred[si, nodes[-1]]
+                    if p < 0:
+                        return {"fejl": "Intern fejl i rutesporing"}
+                    nodes.append(int(p))
+                nodes.reverse()
             path_nodes = nodes
             coords.extend(self._partial(ea, sa.frac, sf).tolist())
             time_s += abs(sf - sa.frac) * self.e_time[ea]
