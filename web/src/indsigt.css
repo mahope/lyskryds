@@ -28,6 +28,9 @@ table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-nu
 th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 thead th { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom-color: var(--line-strong); }
 tbody th { font-weight: 600; }
+/* navnet bliver stående, når en bred tabel rulles vandret */
+tbody th, thead th:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+tbody tr:hover th { background: var(--wash); }
 .num { text-align: right; }
 tbody tr:hover { background: var(--wash); }
 
@@ -42,7 +45,7 @@ tbody tr:hover { background: var(--wash); }
 
 .all summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .all summary::-webkit-details-marker { display: none; }
-.all summary::after { content: "▾"; color: var(--muted); transition: transform 0.15s; }
+.all summary::after { content: "▾" / ""; color: var(--muted); transition: transform 0.15s; }
 .all[open] summary::after { transform: rotate(180deg); }
 .all summary h2 { margin: 0; }
 
@@ -50,6 +53,8 @@ tbody tr:hover { background: var(--wash); }
   h1 { font-size: 32px; }
   .page { padding: 16px 16px 48px; }
   .bar { grid-template-columns: 56px auto; }
+  .minor { display: none; }
+  th, td { padding: 8px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .all summary::after { transition: none; }

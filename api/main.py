@@ -236,7 +236,8 @@ def opland(request: Request, p: str = Query(..., description="lon,lat"),
 @lru_cache(maxsize=1)
 def _indsigt_cached() -> Encoded:
     body = compute_insight(ROUTER, ADDR, STATS)
-    return Encoded(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "application/json")
+    return Encoded(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "application/json",
+                   br_quality=BR_STATIC)  # beregnes én gang
 
 
 @app.get("/api/indsigt")

@@ -21,32 +21,40 @@ function bar(value: number, max: number, label: string): HTMLElement {
   return wrap;
 }
 
+type Col = { key: string; name: string; cell: (r: District) => string | HTMLElement; num: boolean; minor?: boolean };
+
 function table(t: HTMLTableElement, rows: District[], highlight: "fragmentering" | "lyskryds_pr_100km" | null) {
-  const cols: [string, (r: District) => string | HTMLElement, boolean][] = [
-    ["Postdistrikt", (r) => r.navn, false],
-    ["Vej", (r) => fmtKm(r.km), true],
-    ["Lyskryds", (r) => nf.format(r.lyskryds), true],
-    ["Pr. 100 km", (r) => highlight === "lyskryds_pr_100km"
-      ? bar(r.lyskryds_pr_100km, rows[0]?.lyskryds_pr_100km ?? 0, perHundred(r.lyskryds_pr_100km))
-      : perHundred(r.lyskryds_pr_100km), true],
-    ["Øer", (r) => nf.format(r.oer), true],
-    ["Opdelt", (r) => highlight === "fragmentering"
-      ? bar(r.fragmentering, 1, pct(r.fragmentering)) : pct(r.fragmentering), true],
+  const all: Col[] = [
+    { key: "navn", name: "Postdistrikt", cell: (r) => r.navn, num: false },
+    { key: "km", name: "Vej", cell: (r) => fmtKm(r.km), num: true, minor: true },
+    { key: "lyskryds", name: "Lyskryds", cell: (r) => nf.format(r.lyskryds), num: true },
+    { key: "lyskryds_pr_100km", name: "Pr. 100 km", num: true, minor: highlight === "fragmentering",
+      cell: (r) => highlight === "lyskryds_pr_100km"
+        ? bar(r.lyskryds_pr_100km, rows[0]?.lyskryds_pr_100km ?? 0, perHundred(r.lyskryds_pr_100km))
+        : perHundred(r.lyskryds_pr_100km) },
+    { key: "oer", name: "Øer", cell: (r) => nf.format(r.oer), num: true, minor: true },
+    { key: "fragmentering", name: "Opdelt", num: true, minor: highlight === "lyskryds_pr_100km",
+      cell: (r) => highlight === "fragmentering" ? bar(r.fragmentering, 1, pct(r.fragmentering)) : pct(r.fragmentering) },
   ];
+  // Den kolonne, tabellen er sorteret efter, står lige efter navnet, så den ses på mobil;
+  // de mindre vigtige kolonner skjules på smalle skærme (CSS-klassen minor).
+  const cols = highlight ? [all[0], all.find((c) => c.key === highlight)!, ...all.slice(1).filter((c) => c.key !== highlight)] : all;
+  const cls = (c: Col) => [c.num ? "num" : "", highlight && c.minor ? "minor" : ""].filter(Boolean).join(" ") || undefined;
   const head = el("tr");
-  for (const [name, , num] of cols) {
-    const th = el("th", name, num ? "num" : undefined);
+  for (const c of cols) {
+    const th = el("th", c.name, cls(c));
     th.scope = "col";
     head.append(th);
   }
   const body = el("tbody");
   for (const r of rows) {
     const tr = el("tr");
-    cols.forEach(([, f, num], i) => {
+    cols.forEach((c, i) => {
       const cell = i === 0 ? el("th") : el("td");
       if (i === 0) (cell as HTMLTableCellElement).scope = "row";
-      if (num) cell.className = "num";
-      const v = f(r);
+      const k = cls(c);
+      if (k) cell.className = k;
+      const v = c.cell(r);
       if (typeof v === "string") cell.textContent = v; else cell.append(v);
       tr.append(cell);
     });
@@ -92,10 +100,15 @@ async function main() {
     document.getElementById("method")!.textContent =
       `Sådan er det regnet: hver vej hører til postdistriktet for den nærmeste adresse, og et lyskryds ` +
       `tæller én gang, også når det har flere signaler. Distrikter med under ${nf.format(d.min_km)} km vej ` +
-      `er ikke med.${built ? ` Data fra OpenStreetMap pr. ${built}.` : ""}`;
+      `er ikke med. Et distrikt, der strækker sig over to øer, tæller som opdelt, også når lyskrydset ` +
+      `ligger lige ved grænsen (fx Kerteminde, hvor Hindsholm er sin egen ø).` +
+      `${built ? ` Data fra OpenStreetMap pr. ${built}.` : ""}`;
   } catch {
     document.getElementById("fejl")!.hidden = false;
-    document.getElementById("key")!.replaceChildren();
+    const key = document.getElementById("key")!;
+    key.replaceChildren();
+    key.removeAttribute("aria-busy");
+    for (const s of document.querySelectorAll("main section")) (s as HTMLElement).hidden = true;
   }
 }
 

@@ -118,6 +118,7 @@ class AddressIndex:
             build(path, conn)
         self._db = conn
         self._lock = threading.Lock()  # én forbindelse deles af FastAPI's tråde
+        self._labels: np.ndarray | None = None  # postdistrikt pr. adresse, til districts()
         lonlat = np.array(conn.execute("SELECT lon, lat FROM addr ORDER BY id").fetchall(), dtype=np.float64)
         self._n = len(lonlat)
         # KD-træ i meter (ækvidistant projektion) til omvendt opslag: nærmeste adresse
@@ -144,9 +145,10 @@ class AddressIndex:
         if self._tree is None:
             return [""] * len(lon)
         _, idx = self._tree.query(self._xy(np.asarray(lon), np.asarray(lat)))
-        labels = np.array([r[0] for r in self._query("SELECT postcode || ' ' || city FROM addr ORDER BY id")],
-                          dtype=object)
-        return labels[np.asarray(idx)].tolist()
+        if self._labels is None:
+            self._labels = np.array([r[0] for r in self._query("SELECT postcode || ' ' || city FROM addr ORDER BY id")],
+                                    dtype=object)
+        return self._labels[np.asarray(idx)].tolist()
 
     def __len__(self) -> int:
         return self._n

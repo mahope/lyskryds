@@ -272,6 +272,7 @@ body.has-route #about { display: none; }
 }
 .facts[open] summary::after { transform: rotate(225deg); margin-bottom: -4px; }
 .more-stats { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.more-stats a { display: inline-flex; align-items: center; min-height: 44px; }
 .facts dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 4px 0 8px; font-size: 14px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
