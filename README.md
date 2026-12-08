@@ -45,6 +45,9 @@ To ting:
   30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
   undtagen den store ø). Ensretning tæller med, så
   oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
+  Oplandet kan også vises uden mus (#21): under en valgt Fra- eller Til-adresse står
+  "Vis oplandet herfra" efter ø-info. Knappen åbner bjælken med fokus på første
+  tidsvalg, og tidsvalg og Luk betjenes med Tab og Enter. Er øerne slået fra, slås de til.
 - Indsigt-side (`/indsigt.html`, link under "Danmark i tal"): nøgletal, de postdistrikter
   der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
   lyskryds-fri øer og en tabel over alle distrikter.
