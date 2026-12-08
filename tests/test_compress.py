@@ -1,0 +1,108 @@
+"""Brotli/gzip-komprimering, ETag/304 og LRU-cache på ruter (#5)."""
+
+import gzip
+
+import brotli
+import pytest
+from fastapi.testclient import TestClient
+
+from api import main
+from api.compress import Encoded, accepted
+
+NYBORG = "10.790238,55.312702"
+MIDDELFART = "9.735533,55.504578"
+
+
+@pytest.fixture(scope="module")
+def client():
+    main.load_data()
+    # vent på baggrundskomprimeringen, så brotli-varianten af datafilerne findes
+    for enc, _ in main.DATA_CACHE.values():
+        enc.variant("br")
+    return TestClient(main.app)
+
+
+def test_accepted_respekterer_q0():
+    assert accepted("gzip, deflate, br;q=0") == {"gzip", "deflate"}
+    assert accepted("br;q=0.5, *;q=0.1") == {"br", "gzip"}
+    assert accepted("br;q=0, *") == {"gzip"}
+    assert accepted(None) == set()
+
+
+def test_statiske_data_faar_gzip_indtil_brotli_er_klar():
+    from api.compress import choose
+
+    class Req:
+        headers = {"accept-encoding": "br, gzip"}
+
+    enc = Encoded(b"x" * 5000, "text/plain")
+    assert choose(Req(), enc, lazy_br=False) == "gzip"
+    enc.variant("br")
+    assert choose(Req(), enc, lazy_br=False) == "br"
+    assert choose(Req(), Encoded(b"y", "text/plain")) == "br"  # dynamiske svar komprimeres straks
+
+
+def test_encoded_komprimerer_en_gang():
+    enc = Encoded(b"x" * 5000, "text/plain")
+    br1 = enc.variant("br")
+    assert enc.variant("br") is br1
+    assert brotli.decompress(br1) == b"x" * 5000
+    assert gzip.decompress(enc.variant("gzip")) == b"x" * 5000
+
+
+def test_data_som_brotli_gzip_og_ukomprimeret(client):
+    raw = (main.DATA_DIR / "islands.geojson").read_bytes()
+    br = client.get("/data/islands.geojson", headers={"Accept-Encoding": "br, gzip"})
+    assert br.headers["content-encoding"] == "br"
+    assert br.headers["vary"] == "Accept-Encoding"
+    assert "last-modified" in br.headers
+    gz = client.get("/data/islands.geojson", headers={"Accept-Encoding": "gzip"})
+    assert gz.headers["content-encoding"] == "gzip"
+    assert br.content == raw and gz.content == raw  # httpx dekomprimerer selv
+    assert int(br.headers["content-length"]) < int(gz.headers["content-length"]) < len(raw)
+    ingen = client.get("/data/islands.geojson", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in ingen.headers
+    assert ingen.content == raw
+
+
+def test_data_etag_giver_304(client):
+    r = client.get("/data/signals.geojson", headers={"Accept-Encoding": "gzip"})
+    etag = r.headers["etag"]
+    r2 = client.get("/data/signals.geojson", headers={"Accept-Encoding": "gzip", "If-None-Match": etag})
+    assert r2.status_code == 304
+    assert r2.content == b""
+    r3 = client.get("/data/signals.geojson", headers={"If-None-Match": '"forkert"'})
+    assert r3.status_code == 200
+
+
+def test_data_head(client):
+    r = client.head("/data/signals.geojson")
+    assert r.status_code == 200
+    assert "last-modified" in r.headers
+
+
+def test_rute_caches_og_komprimeres(client):
+    main._route_cached.cache_clear()
+    url = f"/api/rute?fra={NYBORG}&til={MIDDELFART}"
+    r1 = client.get(url, headers={"Accept-Encoding": "br"})
+    assert r1.status_code == 200
+    assert r1.headers["content-encoding"] == "br"
+    assert r1.json()["uden_lyskryds"]["lyskryds"] == 0
+    # samme rute med koordinater, der kun afviger under afrundingen, er et cache-hit
+    r2 = client.get(f"/api/rute?fra=10.7902381,55.3127019&til={MIDDELFART}")
+    info = main._route_cached.cache_info()
+    assert (info.hits, info.misses) == (1, 1)
+    assert r2.json() == r1.json()
+
+
+def test_rute_fejl_caches_ikke(client):
+    main._route_cached.cache_clear()
+    for _ in range(2):
+        r = client.get("/api/rute?fra=12.0,57.5&til=12.0,57.6")  # langt fra Fyn
+        assert r.status_code == 422
+    assert main._route_cached.cache_info().currsize == 0
+
+
+@pytest.mark.parametrize("bad", ["10.0", "a,b", "10,55,1", "nan,55", "inf,55"])
+def test_rute_ugyldige_koordinater(client, bad):
+    assert client.get(f"/api/rute?fra={bad}&til={MIDDELFART}").status_code == 400

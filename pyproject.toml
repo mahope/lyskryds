@@ -8,10 +8,12 @@ dependencies = [
     "uvicorn>=0.56.0",
     "numpy>=2.5.5",
     "scipy>=1.18.1",
+    "brotli>=1.2.1",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
 ]
 pipeline = [

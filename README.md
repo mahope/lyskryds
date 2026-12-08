@@ -98,9 +98,17 @@ Endpoints:
 - `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
   `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
   `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)
-  og `geometri` (GeoJSON)
-- `GET /data/islands.geojson`, `GET /data/signals.geojson`
+  og `geometri` (GeoJSON). Koordinaterne afrundes til 5 decimaler (ca. 1 m), og de
+  seneste 256 ruter holdes i en LRU-cache, så et gentaget kald (fx en delt rute-URL)
+  svarer uden ny beregning. Svaret må caches en time (`Cache-Control`).
+- `GET /data/islands.geojson`, `GET /data/signals.geojson` (også `HEAD`)
 - `GET /api/docs`: OpenAPI-dokumentation
+
+Komprimering: `/api/rute` og `/data/*` sendes med brotli, når klienten accepterer
+det (`Accept-Encoding: br`), ellers gzip. Datafilerne komprimeres én gang ved
+opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øerne
+fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.
+kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
 
 Tests: `uv run pytest`. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
