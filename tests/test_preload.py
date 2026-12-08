@@ -62,20 +62,25 @@ def test_load_fejl_logges_og_health_forbliver_roed(monkeypatch, caplog):
 
 def test_adresseindeks_og_router_loades_samtidig(monkeypatch):
     adresse_startet = threading.Event()
+    warmup_faerdig = threading.Event()
     rigtig_index = main.AddressIndex
     rigtig_warmup = main.Router.warmup
 
     def indeks(*args):
         adresse_startet.set()
+        assert warmup_faerdig.wait(10), "Routeren blev ikke varmet op parallelt"
+        assert main.health().status_code == 503
         return rigtig_index(*args)
 
     def warmup(router):
-        assert adresse_startet.wait(2)
-        assert not main.READY
+        assert adresse_startet.wait(10)
+        assert main.health().status_code == 503
         rigtig_warmup(router)
+        warmup_faerdig.set()
 
     monkeypatch.setattr(main, "AddressIndex", indeks)
     monkeypatch.setattr(main.Router, "warmup", warmup)
     main.load_data()
     assert main.READY
+    assert main.health()["status"] == "ok"
     assert main.ADDR.search("Odense")
