@@ -1,16 +1,13 @@
 """/api/indsigt: fragmentering pr. postdistrikt og de største øer (#20)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
 from api import main
 
 
-@pytest.fixture(scope="module")
-def data():
-    main.load_data()
-    c = TestClient(main.app)
-    r = c.get("/api/indsigt", headers={"Accept-Encoding": "br"})
+@pytest.fixture
+def data(client):
+    r = client.get("/api/indsigt", headers={"Accept-Encoding": "br"})
     assert r.status_code == 200 and r.headers["content-encoding"] == "br"
     return r.json()
 

@@ -36,9 +36,8 @@ def test_lang_kant_findes_selv_med_mange_naermere_knuder(tmp_path):
     assert abs(s.frac - 0.5) < 0.01
 
 
-def test_snap_paa_fyn_er_eksakt_mod_brute_force():
-    from pathlib import Path
-    r = Router(Path("data/fyn/graph.npz"))
+def test_snap_paa_fyn_er_eksakt_mod_brute_force(router):
+    r = router
     rng = np.random.default_rng(7)
     pts = np.column_stack([rng.uniform(9.9, 10.8, 40), rng.uniform(55.0, 55.6, 40)])
     # brute force: afstand til alle segmenter

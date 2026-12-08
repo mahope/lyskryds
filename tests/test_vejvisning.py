@@ -1,14 +1,10 @@
 """Vejvisning (#15) og "undgå motorvej" (#19)."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 
-from api import main, routing
+from api import routing
 from api.directions import directions, turn_text
-from api.routing import Router
 
 NAMES = np.array(["Vestergade", "Kongensgade", "160"])
 COS = 0.57
@@ -46,11 +42,6 @@ def test_uden_navn_og_skarpe_sving():
     assert turn_text(-170) == "Drej skarpt til venstre ad"
     steps = directions([(-1, 40, line([10.0, 55.0], [10.0, 55.0004]))], NAMES, COS)
     assert steps == [{"tekst": "Kør ad vej uden navn", "navn": None, "m": 40}]
-
-
-@pytest.fixture(scope="module")
-def router():
-    return Router(Path("data/fyn/graph.npz"))
 
 
 def test_rutens_vejvisning_summerer_til_distancen(router):
@@ -91,15 +82,13 @@ def test_astar_og_dijkstra_ens_uden_motorvej(router, monkeypatch):
     assert r1["tid_s"] == pytest.approx(r2["tid_s"], abs=0.2)
 
 
-def test_api_undgaa():
-    main.load_data()
-    c = TestClient(main.app)
+def test_api_undgaa(client):
     q = f"fra={NYBORG[0]},{NYBORG[1]}&til={MIDDELFART[0]},{MIDDELFART[1]}"
-    r0 = c.get(f"/api/rute?{q}").json()
-    r1 = c.get(f"/api/rute?{q}&undgaa=motorvej").json()
+    r0 = client.get(f"/api/rute?{q}").json()
+    r1 = client.get(f"/api/rute?{q}&undgaa=motorvej").json()
     assert r1["normal"]["tid_s"] > r0["normal"]["tid_s"]
     assert r1["normal"]["vejvisning"]
-    assert c.get(f"/api/rute?{q}&undgaa=bro").status_code == 400
+    assert client.get(f"/api/rute?{q}&undgaa=bro").status_code == 400
 
 
 def test_undgaa_motorvej_snapper_ikke_til_motorvejen(router):

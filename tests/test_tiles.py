@@ -4,27 +4,19 @@ import json
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 
 from api import main
 from api.tiles import LEVELS, TILE_ZOOMS, IslandTiles, clip, simplify, tile_bounds, tile_of
 
 
 @pytest.fixture(scope="module")
-def tiles():
-    main.load_data()
-    return IslandTiles(main.ROUTER)
+def tiles(router):
+    return IslandTiles(router)
 
 
 def lines(tiles):
     """Ø-lagets linjer: én pr. kant i grafen, i fuld opløsning."""
     return [tiles.r.edge_coords(i) for i in range(len(tiles.owner))]
-
-
-@pytest.fixture(scope="module")
-def client():
-    main.load_data()
-    return TestClient(main.app)
 
 
 def test_douglas_peucker():

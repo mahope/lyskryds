@@ -1,16 +1,8 @@
 """/api/opland: vejene, man kan nå uden at køre gennem et lyskryds (isokron, #18)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
-from api import main
 from tests.test_routing import A, make_graph
-
-
-@pytest.fixture(scope="module")
-def client():
-    main.load_data()
-    return TestClient(main.app)
 
 
 def test_lille_graf_hele_oeen_og_helt_hen_til_lyskrydset(tmp_path):
