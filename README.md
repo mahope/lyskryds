@@ -48,6 +48,16 @@ To ting:
 - Indsigt-side (`/indsigt.html`, link under "Danmark i tal"): nøgletal, de postdistrikter
   der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
   lyskryds-fri øer og en tabel over alle distrikter.
+- Vejvisning (#15): under resultatet kan "Vejvisning" foldes ud til en nummereret liste
+  over ruten med færrest lyskryds: vejnavn, retning ved hvert skift ("Drej til højre ad
+  …", "Hold til venstre ad …", "Fortsæt ad …") og afstand. Retningen beregnes ud fra
+  kursen over de sidste og første ca. 30 m før og efter skiftet. Veje uden navn hedder
+  efter deres vejnummer ("rute 160", "E20") eller "vej uden navn", og korte mellemstykker
+  under 50 m mellem to stykker af samme vej er ikke et trin.
+- Undgå motorvej (#19): afkrydsningen over "Find ruten" beregner begge ruter uden
+  motorveje og motorvejsramper (fx Nyborg-Middelfart: 1 t 40 min uden lyskryds i stedet
+  for 50 min). Valget gemmes i URL'en (`&undgaa=motorvej`), og et skift beregner en vist
+  rute igen.
 - GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
   (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
   åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
@@ -177,10 +187,12 @@ Endpoints:
   kører i grafen med lyskryds-straf og en grænse under straffen, og kanterne tegnes så
   langt tiden rækker, helt hen til lyskrydset. Komprimeret og cachet som ruterne
   (30 min fra Nyborg: ca. 0,3 s første gang, 170 KB med brotli)
-- `GET /api/rute?fra=lon,lat&til=lon,lat`: `{uden_lyskryds, normal}`, begge med
-  `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
-  `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål)
-  og `geometri` (GeoJSON). Koordinaterne afrundes til 5 decimaler (ca. 1 m), og de
+- `GET /api/rute?fra=lon,lat&til=lon,lat[&undgaa=motorvej]`: `{uden_lyskryds, normal}`,
+  begge med `tid_s`, `distance_m`, `lyskryds`, `lyskryds_punkter` (signalnoder),
+  `lyskryds_kryds` (ét punkt pr. passeret lyskryds), `oe` (ø-id ved start og mål),
+  `geometri` (GeoJSON) og `vejvisning` (`[{tekst, navn, m}]`, se ovenfor). Med
+  `undgaa=motorvej` søges i en graf uden motorvejsbuer (bygges ved første brug, også til
+  A*); andre værdier giver `400`. Koordinaterne afrundes til 5 decimaler (ca. 1 m), og de
   seneste 256 ruter holdes i en LRU-cache, så et gentaget kald (fx en delt rute-URL)
   svarer uden ny beregning. Svaret må caches en time (`Cache-Control`).
 - `GET /api/oer/oversigt`, `GET /api/oer/{z}/{x}/{y}` og `GET /api/oer/indeks`: ø-laget
