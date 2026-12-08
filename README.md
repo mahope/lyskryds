@@ -34,6 +34,9 @@ To ting:
 - Klik på kortet: nålen i et adressefelt sætter Fra eller Til ved et klik på
   kortet. Klikket snappes til nærmeste vej og navngives efter nærmeste adresse;
   efter Fra spørges der straks efter Til, og ruten beregnes. Esc annullerer.
+- GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
+  (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
+  åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
 
 ### Rute-eksempler, Fyn
 
@@ -120,7 +123,8 @@ opstart: gzip med det samme og brotli (kvalitet 11) i baggrunden lige efter. Øe
 fylder 3,6 MB rå, 913 KB med gzip og 604 KB med brotli. Svarene har et ETag pr.
 kodning, og `If-None-Match` giver `304`. Øvrige JSON-svar over 1 KB gzippes.
 
-Tests: `uv run pytest`. Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
+Tests: `uv run pytest` (API og routing) og `cd web && pnpm test` (frontend-moduler med
+`node --test`). Røgtest mod en kørende server: `./scripts/smoke.sh http://127.0.0.1:8000`.
 
 ## Pipeline
 
