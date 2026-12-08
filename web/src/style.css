@@ -363,3 +363,17 @@ body.has-route #about { display: none; }
   .pick-hint { left: 16px; right: 16px; transform: none; max-width: none; justify-content: space-between; top: 12px; }
   .opland-bar { left: 12px; right: 12px; transform: none; max-width: none; } /* bottom sættes over bundarket i opland.ts */
 }
+
+/* ---------- Tastaturgenveje ---------- */
+#shortcut-open { display: block; margin-top: 8px; }
+#shortcut-help {
+  width: min(360px, calc(100% - 32px)); padding: 24px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink);
+}
+#shortcut-help::backdrop { background: rgb(20 23 28 / 0.4); }
+#shortcut-help dl { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; margin: 16px 0 24px; }
+#shortcut-help dd { margin: 0; }
+#shortcut-help kbd { display: inline-block; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--wash); }
+#shortcut-help .check { margin-bottom: 16px; }
+#shortcut-help button { width: 100%; }

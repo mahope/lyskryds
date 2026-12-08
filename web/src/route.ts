@@ -270,6 +270,7 @@ export function setupRoute(
   map: maplibregl.Map,
   opts: {
     setSheet: (open: boolean) => void;
+    preserveInitialView: boolean;
     showOpland?: (lon: number, lat: number, km: number, from: HTMLElement) => void;
   },
 ): void {
@@ -360,7 +361,7 @@ export function setupRoute(
     b.addEventListener("click", () => setPicking(picking === b.dataset.pick ? null : (b.dataset.pick as Key)));
   cancelBtn.addEventListener("click", () => setPicking(null));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && picking) setPicking(null);
+    if (e.key === "Escape" && picking && !document.querySelector("dialog[open]")) setPicking(null);
   });
   // En markør sat fra kortet hører til feltets værdi; skrives der i feltet, fjernes den
   for (const k of ["fra", "til"] as const)
@@ -442,7 +443,7 @@ export function setupRoute(
 
   let busy = false;
   let again = false; // en ny beregning blev bedt om, mens den forrige kørte
-  const calc = async (): Promise<void> => {
+  const calc = async (preserveView = false): Promise<void> => {
     if (busy) {
       again = true;
       return;
@@ -471,7 +472,7 @@ export function setupRoute(
       }
       const d: RouteResponse = await r.json();
       window.clearTimeout(slow);
-      show(d, a, b);
+      show(d, a, b, preserveView);
     } catch (e) {
       window.clearTimeout(slow);
       const msg = (e as Error).message;
@@ -488,7 +489,7 @@ export function setupRoute(
     }
   };
 
-  const show = (d: RouteResponse, a: Addr, b: Addr) => {
+  const show = (d: RouteResponse, a: Addr, b: Addr, preserveView: boolean) => {
     last = { d, a, b };
     const u = d.uden_lyskryds, n = d.normal;
     const same = sameRoute(d);
@@ -525,7 +526,7 @@ export function setupRoute(
       `<button type="button" class="btn-secondary" data-act="gpx" title="Ruten uden lyskryds som GPX-fil til GPS eller telefon">Hent GPX</button></div>` +
       `<p class="share-toast" role="status"></p><div class="share-manual" hidden><label for="share-link">Kunne ikke kopiere. Kopiér linket manuelt.</label><input id="share-link" aria-label="Kopiér linket manuelt" type="text" readonly /></div></div>`;
     result.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-    fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
+    if (!preserveView) fit(); // efter resultatet er tegnet, så polstringen passer til panelets nye højde
   };
 
   let shareTimer: number | undefined;
@@ -605,7 +606,7 @@ export function setupRoute(
   });
   if (fa) fields.fra.set(fa);
   if (ta) fields.til.set(ta);
-  if (fa && ta) void calc();
+  if (fa && ta) void calc(opts.preserveInitialView);
 }
 
 function downloadGpx(u: Route, a: Addr, b: Addr): void {
