@@ -26,7 +26,7 @@ export default defineConfig({
   plugins: [compressedAssets(), pwa()],
   build: {
     rolldownOptions: {
-      input: { main: "index.html", indsigt: "indsigt.html" },
+      input: { main: "index.html", indsigt: "indsigt.html", om: "om.html" },
     },
   },
   server: {

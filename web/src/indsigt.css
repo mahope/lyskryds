@@ -122,3 +122,9 @@ thead button:focus-visible { outline-offset: -2px; }
 @media (max-width: 600px) {
   .fragment-chart li { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 3.5em; }
 }
+
+/* Fælles bundlinje på indsigt- og om-siden. */
+.site-footer { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.prose section p { max-width: 64ch; margin: 0 0 12px; font-size: 1.0625rem; line-height: 1.6; color: var(--ink-2); }
+.prose section a { color: var(--ink); }

@@ -415,6 +415,11 @@ def indsigt_side():
     return RedirectResponse("/indsigt.html", status_code=308)
 
 
+@app.get("/om", include_in_schema=False)
+def om_side():
+    return RedirectResponse("/om.html", status_code=308)
+
+
 if STATIC_DIR.exists():
     app.mount("/", Frontend(directory=STATIC_DIR, html=True), name="static")
 else:
