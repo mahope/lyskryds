@@ -35,6 +35,20 @@ STATIC_DIR = Path(os.environ.get("STATIC_DIR", ROOT / "web" / "dist"))
 # Under uvicorn har kun "uvicorn.error" en handler; et barn af den kommer med i loggen
 log = logging.getLogger("uvicorn.error").getChild("lyskryds")
 
+
+class UdenQuery(logging.Filter):
+    """Adgangsloggen får kun stien: query-strengen rummer adresser, ruter og GPS-positioner."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            record.args = (args[0], args[1], args[2].split("?", 1)[0], args[3], args[4])
+        return True
+
+
+# uvicorn konfigurerer logningen, før appen importeres, og dictConfig fjerner ikke filtre
+logging.getLogger("uvicorn.access").addFilter(UdenQuery())
+
 STATS: dict | None = None
 ROUTER: Router | None = None
 ADDR: AddressIndex | None = None

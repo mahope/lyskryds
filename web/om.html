@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <title>Om Lyskryds: ruter uden lyskryds i Danmark | Lyskryds</title>
+    <title>Om Lyskryds | Ruter uden lyskryds i Danmark</title>
     <meta name="description" content="Hvad Lyskryds er, hvordan ruterne uden lyskryds beregnes, hvor data kommer fra, og hvem der står bag. Gratis, uden reklamer og uden sporing." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Om Lyskryds: ruter uden lyskryds i Danmark | Lyskryds" />
+    <meta property="og:title" content="Om Lyskryds | Ruter uden lyskryds i Danmark" />
     <meta property="og:description" content="Hvad Lyskryds er, hvordan ruterne uden lyskryds beregnes, hvor data kommer fra, og hvem der står bag. Gratis, uden reklamer og uden sporing." />
     <meta property="og:url" content="https://lyskryds.mahoje.dk/om.html" />
     <meta property="og:locale" content="da_DK" />
@@ -17,7 +17,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Lyskryds: Danmarkskort med farvede vejnet og røde prikker ved lyskryds." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Om Lyskryds: ruter uden lyskryds i Danmark | Lyskryds" />
+    <meta name="twitter:title" content="Om Lyskryds | Ruter uden lyskryds i Danmark" />
     <meta name="twitter:description" content="Hvad Lyskryds er, hvordan ruterne uden lyskryds beregnes, hvor data kommer fra, og hvem der står bag. Gratis, uden reklamer og uden sporing." />
     <meta name="twitter:image" content="https://lyskryds.mahoje.dk/deling.png" />
     <meta name="twitter:image:alt" content="Lyskryds: Danmarkskort med farvede vejnet og røde prikker ved lyskryds." />
@@ -70,7 +70,7 @@
           © OpenStreetMap-bidragydere, under ODbL. Baggrundskortet leveres af
           <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>.
           Mangler et lyskryds, eller står der et forkert sted, kan du rette det i OpenStreetMap;
-          det kommer med, næste gang data opdateres.
+          det kommer med, når kortdata bygges igen.
         </p>
         <p>
           Lyskryds er ikke et navigationsprogram. Ruterne tager ikke højde for trafik, vejarbejde
@@ -82,9 +82,15 @@
         <h2 id="privat-h">Privatliv</h2>
         <p>
           Der er ingen cookies, ingen statistikværktøjer, ingen reklamer og ingen konti.
-          Adressesøgning og ruteberegning sker på sitets egen server, som kun fører en almindelig
-          teknisk adgangslog. Dine indstillinger, fx lys eller mørk tilstand, gemmes kun i din egen
-          browser. Bruger du Min position, sendes den kun for at finde nærmeste vej.
+          Adressesøgning og ruteberegning sker på sitets egen server. Serverens adgangslog gemmer
+          din IP-adresse og hvilken side eller funktion der blev kaldt, men ikke hvad du søgte
+          efter, hvor ruten går, eller hvor du er. Bruger du Min position, sendes positionen kun
+          for at finde nærmeste vej. Dine indstillinger, fx lys eller mørk tilstand, gemmes kun i
+          din egen browser.
+        </p>
+        <p>
+          Baggrundskortet hentes direkte fra OpenFreeMap, som derfor ser din IP-adresse, når
+          kortet tegnes.
         </p>
       </section>
 
@@ -97,14 +103,13 @@
           hvor du også kan melde fejl eller foreslå forbedringer.
         </p>
       </section>
-
-      <footer class="site-footer">
-        <a href="/">Kortet</a>
-        <a href="/indsigt.html">Danmark i tal</a>
-        <a href="https://github.com/mahope/lyskryds" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://mahoje.dk" target="_blank" rel="noopener">Lavet af Mahoje</a>
-      </footer>
     </main>
+    <footer class="site-footer">
+      <a href="/">Kortet</a>
+      <a href="/indsigt.html">Danmark i tal</a>
+      <a href="https://github.com/mahope/lyskryds" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://mahoje.dk" target="_blank" rel="noopener">Lavet af Mahoje</a>
+    </footer>
     <script type="module" src="/src/om.ts"></script>
     <script type="module" src="/src/pwa.ts"></script>
   </body>

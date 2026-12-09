@@ -124,7 +124,10 @@ thead button:focus-visible { outline-offset: -2px; }
 }
 
 /* Fælles bundlinje på indsigt- og om-siden. */
-.site-footer { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
+.site-footer { display: flex; flex-wrap: wrap; gap: 4px 20px; width: calc(100% - 40px); max-width: 840px; margin: -16px auto 0; padding: 16px 0 48px; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
 .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .prose section p { max-width: 64ch; margin: 0 0 12px; font-size: 1.0625rem; line-height: 1.6; color: var(--ink-2); }
 .prose section a { color: var(--ink); }
+@media (max-width: 600px) {
+  .site-footer { width: calc(100% - 32px); }
+}

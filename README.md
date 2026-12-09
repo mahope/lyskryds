@@ -23,7 +23,7 @@ hvad omvejen koster ("3 min og 2,1 km længere, men 5 lyskryds færre").
 
 **Lyskryds-fri øer.** De farvede vejnet på kortet er "øer": veje, man kan køre rundt på
 uden at passere et lyskryds. På landet og via motorvejene hænger 91 % af Danmarks veje
-sammen. Inde i byerne deler lyskrydsene vejnettet op i hundredvis af små øer.
+sammen. Inde i byerne deler lyskrydsene vejnettet op i tusindvis af små øer.
 
 <table>
   <tr>
@@ -103,7 +103,8 @@ nedenfor.
 - Tæthedslag (#26): under ca. zoom 10 et rødt heatmap, der toner over i prikkerne ved zoom 8-10.
 - Danmark i tal (`/indsigt.html`, #20, #32): nøgletal, sortérbare tabeller, filter på
   postdistrikt, top 15-diagram og kortlinks til hvert distrikt.
-- Om-side (`/om.html`): hvad sitet er, data, privatliv og hvem der står bag. `robots.txt` og
+- Om-side (`/om.html`): hvad sitet er, data, privatliv og hvem der står bag. Adgangsloggen
+  gemmer kun stien, ikke query-strengen med adresser, ruter og positioner (`UdenQuery`). `robots.txt` og
   `sitemap.xml` peger søgemaskiner på de tre sider.
 - Lys og mørk tilstand (#24) følger systemet eller et gemt valg, også på indsigt-siden.
 - PWA (#30): installérbar, med en offline-side; kort og ruter kræver net.
@@ -451,5 +452,5 @@ uv run python scripts/maal_ram.py /tmp/lyskryds-maal.sqlite
 ## Licens
 
 Koden er udgivet under **MIT** (se [`LICENSE`](LICENSE)). Kartografiske data er
-OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL — den licens gælder data,
+OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL. Den licens gælder data,
 ikke koden. Basemap-tiles leveres af OpenFreeMap. Bidrag og forks er velkomne.
