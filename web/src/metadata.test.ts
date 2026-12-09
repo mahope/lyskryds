@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const origin = "https://lyskryds.mahoje.dk";
-for (const [file, path] of [["index.html", "/"], ["indsigt.html", "/indsigt.html"]]) {
+for (const [file, path] of [["index.html", "/"], ["indsigt.html", "/indsigt.html"], ["om.html", "/om.html"]]) {
   test(`delingsmetadata i ${file}`, () => {
     const html = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const head = html.match(/<head>([\s\S]*?)<\/head>/)![1];

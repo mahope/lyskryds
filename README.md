@@ -1,93 +1,141 @@
 # Lyskryds
 
-Et lille, sjovt kortprojekt (ikke-kommercielt).
+**Kør gennem Danmark uden at holde for rødt.** Lyskryds finder den hurtigste bilrute
+mellem to danske adresser, der ikke kører gennem et eneste lyskryds, og viser på et
+kort, hvor meget af landet man kan køre rundt i uden et.
 
-To ting:
+**Prøv det:** [lyskryds.mahoje.dk](https://lyskryds.mahoje.dk) ·
+[Danmark i tal](https://lyskryds.mahoje.dk/indsigt.html) ·
+[Om Lyskryds](https://lyskryds.mahoje.dk/om.html)
 
-1. **Rute uden lyskryds.** Tast to danske adresser ind og se den hurtigste bilrute
-   mellem dem, der undgår alle lyskryds (signalregulerede kryds). Findes der ingen
-   rute helt uden lyskryds, vises ruten med *færrest* lyskryds, og antallet siges.
-2. **Danmarks lyskryds-fri øer.** Et kort der viser de maksimale "øer" af veje, man
-   kan køre imellem i bil uden nogensinde at passere et lyskryds. Farvelagt pr. ø.
-   Byerne fragmenteres af lyskryds; på landet og via motorvejene hænger store
-   områder sammen.
+Et lille, ikke-kommercielt hobbyprojekt fra [Mahoje](https://mahoje.dk). Gratis, uden
+reklamer, cookies eller sporing. Koden er MIT og ligger på
+[GitHub](https://github.com/mahope/lyskryds).
 
-## Status
-- Installér Lyskryds som app; den åbner også uden net med en besked om, at kort og ruter kræver internet. Prøv igen genindlæser den aktuelle side.
+![Ruten Nyborg-Middelfart uden et eneste lyskryds: 3 minutter og 2,1 km længere end den hurtigste rute, som har 5 lyskryds](docs/billeder/rute-lys.webp)
 
-- Lavere RAM-forbrug i API’et (#38): A* deler grafdata med Dijkstra, og kantindekser fylder mindre. Se [måling](#api-hukommelse).
-- Del ruten (#28): del via telefonens delingsmenu eller kopiér rutelinket.
-- HTTP-cache (#37): hashede filer caches i et år, HTML genvalideres, og ø-data og API-svar understøtter ETag og 304.
-- Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP pr. minut (fælles budget), koordinatgrænser for Danmark. Klient-IP'en læses af uvicorn fra `X-Forwarded-For`; Docker-imaget stoler på alle proxyer (`--forwarded-allow-ips=*`), fordi containeren kun kan nås gennem Traefik. Uden det ville alle besøgende dele Traefiks IP og ét fælles budget. En forfalsket header kan omgå grænsen, men ikke andet.
+## Hvad kan den?
 
-- Kortudsnittet kan deles via URL-hashen; `/` fokuserer Fra, og `?` viser tastaturgenveje, som kan slås fra (#29).
-- Brug Min position ved Fra til at finde nærmeste vej og starte ruten, også mens du vælger Til på kortet (#25).
-- Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon på begge sider.
-- Tilgængelighed (#35): tastaturfokus, springlink, rutestatus til skærmlæsere og læsbare tabeller ved tekstforstørrelse.
+**Rute uden lyskryds.** Skriv to adresser, eller sæt dem med et klik på kortet. Den grønne
+rute undgår alle lyskryds; findes der ingen vej helt uden om, får du ruten med færrest og
+antallet. Den hurtigste almindelige rute vises stiplet ved siden af, og én linje fortæller,
+hvad omvejen koster ("3 min og 2,1 km længere, men 5 lyskryds færre").
 
-- Lys og mørk tilstand følger systemet eller dit eget gemte valg, også på indsigt-siden. Kortstilen forsøges igen ved midlertidige netværksfejl.
+**Lyskryds-fri øer.** De farvede vejnet på kortet er "øer": veje, man kan køre rundt på
+uden at passere et lyskryds. På landet og via motorvejene hænger 91 % af Danmarks veje
+sammen. Inde i byerne deler lyskrydsene vejnettet op i tusindvis af små øer.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/billeder/oversigt.webp" alt="Hele Danmark: den store ø i dæmpet blågrå, mindre øer i farver og et rødt tæthedslag, hvor lyskrydsene klumper sig"></td>
+    <td width="50%"><img src="docs/billeder/oer-odense.webp" alt="Odense tæt på: mange små farvede øer adskilt af røde lyskryds"></td>
+  </tr>
+  <tr>
+    <td>Hele landet: tæthedslaget viser, hvor lyskrydsene klumper sig.</td>
+    <td>Odense: hvert lyskryds deler vejnettet.</td>
+  </tr>
+</table>
+
+**Og mere til:**
+
+- **Hvor langt når jeg herfra?** Tegner de veje, du kan nå uden lyskryds på 5, 10, 20
+  eller 30 minutter.
+- **Vejvisning** trin for trin, **Undgå motorvej** og **Hent GPX** til OsmAnd, Organic
+  Maps eller Garmin.
+- **Del ruten** via telefonens delingsmenu; rute og kortudsnit ligger i linket.
+- **Min position** som startpunkt, og klik på et lyskryds for adresse og OpenStreetMap-link.
+- **Danmark i tal:** de mest opdelte postdistrikter, flest lyskryds pr. 100 km vej og de
+  største lyskryds-fri øer, med sortérbare tabeller.
+- **Lys og mørk tilstand**, som følger systemet eller dit eget valg.
+- **Installérbar som app** (PWA), tastaturgenveje (`/` og `?`) og tilgængelighed efter
+  WCAG 2.2 AA.
+
+<table>
+  <tr>
+    <td width="58%"><img src="docs/billeder/rute-moerk.webp" alt="Samme rute i mørk tilstand"></td>
+    <td width="42%" rowspan="2"><img src="docs/billeder/mobil.webp" alt="Ruten på mobil med resultatet i et bundark under kortet"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/billeder/indsigt.webp" alt="Danmark i tal: nøgletal og de 15 mest fragmenterede postdistrikter, med 8000 Aarhus C øverst"></td>
+  </tr>
+</table>
+
+## Sådan virker det, kort fortalt
+
+Vejnet, lyskryds og adresser kommer fra OpenStreetMap. En Python-pipeline bygger en
+retningsbestemt vejgraf for hele Danmark og markerer lyskrydsene. Ruten findes med en
+straf pr. lyskryds, der er større end enhver køretid, så søgningen først minimerer antal
+lyskryds og derefter tid. Øerne er grafens sammenhængskomponenter, når lyskrydsene skæres
+væk. API'et er FastAPI, kortet MapLibre GL med OpenFreeMap som baggrund. Detaljerne står
+nedenfor.
+
+| Del | Teknik |
+|---|---|
+| `pipeline/` | Python (pyosmium, numpy, scipy, shapely): pbf → graf, lyskryds, øer, adresseindeks |
+| `api/` | FastAPI: rute (A* + scipy-Dijkstra), adressesøgning, opland, indsigt; serverer også frontenden |
+| `web/` | Vite + TypeScript + MapLibre GL, uden framework |
+| Drift | Docker på Dokploy, `lyskryds.mahoje.dk` |
+
+## Funktioner i detaljer
+
+- Rute og sammenligning (M3, #23): ruten med færrest lyskryds og den hurtigste rute side om
+  side, med tid, distance og lyskryds pr. rute; hver rute kan skjules. Ruten gemmes i
+  URL'en (`?fra=lon,lat&til=lon,lat&ft=…&tt=…`), så den kan deles.
+- Adressefelterne er en tilgængelig combobox (piletaster, Enter, Esc, søger-, ingen-træffer-
+  og fejltilstand), og Fra/Til kan byttes. Nålen i et felt sætter punktet med et klik på
+  kortet; klikket snappes til nærmeste vej og navngives efter nærmeste adresse.
+- Ø-info: under en valgt adresse står, hvilken ø den ligger på, hvor meget vej øen har, og
+  hvor mange lyskryds, minutter og km der er til den nærmeste større ø og til den store ø.
+- Opland uden lyskryds: fra ø-popup'en eller "Vis oplandet herfra" under en adresse (#21).
+  Uden tidsloft virker det på øer op til 2.000 km vej (alle undtagen den store ø).
+  Ensretning tæller med, så oplandet kan være mindre end øen (fra Langeland når man ca.
+  77 % af øens veje).
+- Vejvisning (#15): vejnavn, retning ved hvert skift og afstand. Retningen beregnes ud fra
+  kursen ca. 30 m før og efter skiftet; korte mellemstykker under 50 m er ikke et trin.
+- Undgå motorvej (#19): begge ruter uden motorveje og ramper (Nyborg-Middelfart: 1 t 40 min
+  uden lyskryds i stedet for 50 min); gemmes som `&undgaa=motorvej`.
+- GPX-eksport: spor plus waypoints for Fra, Til og lyskryds på ruten, bygget i browseren.
+- Del ruten (#28) via Web Share, udklipsholder eller manuel kopi.
+- Kortudsnittet ligger i URL-hashen; `/` fokuserer Fra, `?` viser tastaturgenveje, som kan
+  slås fra (#29).
+- Min position (#25) finder nærmeste vej, også mens du vælger Til på kortet.
+- Lyskryds-popup (#27): nærmeste adresse, antal signalnoder og link til OpenStreetMap.
+- Tæthedslag (#26): under ca. zoom 10 et rødt heatmap, der toner over i prikkerne ved zoom 8-10.
+- Danmark i tal (`/indsigt.html`, #20, #32): nøgletal, sortérbare tabeller, filter på
+  postdistrikt, top 15-diagram og kortlinks til hvert distrikt.
+- Om-side (`/om.html`): hvad sitet er, data, privatliv og hvem der står bag. Adgangsloggen
+  gemmer kun stien, ikke query-strengen med adresser, ruter og positioner (`UdenQuery`). `robots.txt` og
+  `sitemap.xml` peger søgemaskiner på de tre sider.
+- Lys og mørk tilstand (#24) følger systemet eller et gemt valg, også på indsigt-siden.
+- PWA (#30): installérbar, med en offline-side; kort og ruter kræver net.
+- Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon.
+- Tilgængelighed (#35): tastaturfokus, springlink, rutestatus til skærmlæsere og tabeller,
+  der kan læses ved tekstforstørrelse.
+- Ydelse: Brotli-forkomprimeret JS og CSS (#36, 17,5 % mindre JS-payload), ETag og 304 på
+  data og API-svar (#37), hashede filer caches i et år, lavere RAM i API'et (#38).
+- Sikkerhed (#41): CSP og sikkerhedsheadere (også ved serverfejl), 30 beregningskald pr. IP
+  pr. minut, koordinatgrænser for Danmark. Klient-IP'en læses af uvicorn fra
+  `X-Forwarded-For`; Docker-imaget stoler på alle proxyer (`--forwarded-allow-ips=*`), fordi
+  containeren kun kan nås gennem Traefik. Uden det ville alle besøgende dele Traefiks IP og
+  ét fælles budget. En forfalsket header kan omgå grænsen, men ikke andet.
+
+<details>
+<summary>Historik: milepæle</summary>
+
 - M0: skelet, Dockerfile og en "det virker"-side.
-- M1: data-pipeline for startregionen **Fyn** (Fyn, Langeland, Tåsinge, Ærø).
-- Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af
-  testene og til hurtig lokal udvikling. "Gå til" i panelet hopper til hele landet,
-  Jylland, Fyn, Sjælland og øerne eller Bornholm (#12).
-- Tæthedslag (#26): på oversigtszoom (under ca. 10) viser et rødt heatmap, hvor lyskrydsene
-  klumper sig. Det toner over i de enkelte prikker ved zoom 8-10 og slås fra sammen med øerne.
-  Måling (software-rendering i headless Chrome, hele DK, træk i 4-6 s): 2,3 / 3,2 / 1,5 fps
-  ved zoom 6 / 7 / 8 mod 1,8 / 2,4 / 1,2 før, altså ingen målbar forskel (tallene siger
-  intet om en rigtig GPU).
-- M2: ø-kortet (MapLibre GL 6 + OpenFreeMap Positron). Øerne er farvelagt, så
-  nabo-øer får hver sin farve, og lyskrydsene vises som røde prikker. Klik på en ø
-  for at se dens størrelse.
-- Klik på et lyskryds for at se nærmeste adresse, antal signalnoder og et link til OpenStreetMap (#27).
-- M3: A→B-ruten. Du vælger to adresser via autocomplete, og ruten med færrest
-  lyskryds vises sammen med den hurtigste almindelige rute til sammenligning.
-- Prisen for at undgå lyskryds (#23): én linje over ruterne, fx "Uden lyskryds: 3 min og
-  2,1 km længere, men 5 lyskryds færre" (`web/src/compare.ts`).
-- Design-runde: eget kartografisk udtryk (Overpass, en fri font tegnet efter
-  vejskilte-skrift). Ruten uden lyskryds tegnes kraftigt grønt med kant, den
-  hurtigste grå og stiplet, og øerne dæmpes mens en rute vises. Resultatet viser
-  "0 lyskryds" eller "mindst N lyskryds" på en skilteplade plus tid, distance og
-  lyskryds pr. rute; hver rute kan skjules. Den største ø er dæmpet blågrå, de
-  mindre øer har en farveblind-venlig palet uden rød og grøn (forbeholdt lyskryds
-  og ruten). Adressefelterne er en tilgængelig combobox (piletaster, Enter, Esc,
-  søger-, ingen-træffer- og fejltilstand), og Fra/Til kan byttes. Ruten gemmes i
-  URL'en (`?fra=lon,lat&til=lon,lat&ft=…&tt=…`), så den kan deles. På mobil er
-  panelet et bundark, der kan klappes sammen.
-- Klik på kortet: nålen i et adressefelt sætter Fra eller Til ved et klik på
-  kortet. Klikket snappes til nærmeste vej og navngives efter nærmeste adresse;
-  efter Fra spørges der straks efter Til, og ruten beregnes. Esc annullerer.
-- Ø-info: under en valgt adresse står, hvilken lyskryds-fri ø den ligger på, hvor
-  meget vej øen har, og hvor mange lyskryds, minutter og km der er til den nærmeste
-  større ø og til den store ø.
-- Opland uden lyskryds: "Hvor langt når jeg herfra?" i ø-popup'en tegner de veje,
-  man kan nå fra punktet uden at køre gennem et lyskryds, inden for 5, 10, 20 eller
-  30 minutter, eller uden tidsloft på øer op til 2.000 km vej (i praksis alle
-  undtagen den store ø). Ensretning tæller med, så
-  oplandet kan være mindre end øen (fra Langeland når man fx ca. 77 % af øens veje).
-  Oplandet kan også vises uden mus (#21): under en valgt Fra- eller Til-adresse står
-  "Vis oplandet herfra" efter ø-info. Knappen åbner bjælken med fokus på første
-  tidsvalg, og tidsvalg og Luk betjenes med Tab og Enter. Er øerne slået fra, slås de til.
-- Indsigt-side (`/indsigt.html`, link under "Danmark i tal"): nøgletal, de postdistrikter
-  der er mest opdelt af lyskryds, flest lyskryds pr. 100 km vej, de ti største
-  lyskryds-fri øer og en tabel over alle distrikter.
-- Indsigt (#32): sortérbare tabeller, postdistriktfilter, top 15-diagram og kortlinks
-  til et repræsentativt vejpunkt i hvert distrikt, hvor vejdata har koordinater i distriktet.
-- Vejvisning (#15): under resultatet kan "Vejvisning" foldes ud til en nummereret liste
-  over ruten med færrest lyskryds: vejnavn, retning ved hvert skift ("Drej til højre ad
-  …", "Hold til venstre ad …", "Fortsæt ad …") og afstand. Retningen beregnes ud fra
-  kursen over de sidste og første ca. 30 m før og efter skiftet. Veje uden navn hedder
-  efter deres vejnummer ("rute 160", "E20") eller "vej uden navn", og korte mellemstykker
-  under 50 m mellem to stykker af samme vej er ikke et trin.
-- Undgå motorvej (#19): afkrydsningen over "Find ruten" beregner begge ruter uden
-  motorveje og motorvejsramper (fx Nyborg-Middelfart: 1 t 40 min uden lyskryds i stedet
-  for 50 min). Valget gemmes i URL'en (`&undgaa=motorvej`), og et skift beregner en vist
-  rute igen.
-- GPX-eksport: "Hent GPX" under resultatet henter ruten uden lyskryds som GPX 1.1
-  (spor plus waypoints for Fra, Til og eventuelle lyskryds på ruten), der kan
-  åbnes i fx OsmAnd, Organic Maps eller en Garmin. Filen bygges i browseren.
-- Frontend-ydelse (#36): JS og CSS, inklusive kortets worker, komprimeres med
-  Brotli ved build. Klienter uden Brotli får som før gzip.
+- M1: data-pipeline for startregionen Fyn (Fyn, Langeland, Tåsinge, Ærø).
+- M2: ø-kortet (MapLibre GL + OpenFreeMap Positron), nabo-øer i hver sin farve og lyskryds
+  som røde prikker.
+- M3: A→B-ruten med adresse-autocomplete og sammenligning med den hurtigste rute.
+- Design-runde: eget kartografisk udtryk med Overpass, en fri font tegnet efter
+  vejskilteskrift. Den største ø er dæmpet blågrå, de mindre øer har en farveblindvenlig
+  palet uden rød og grøn (forbeholdt lyskryds og ruten).
+- Hele Danmark (#11): sitet kører på hele landet (`data/dk`); `data/fyn` bruges af testene og
+  til hurtig lokal udvikling. "Gå til" hopper til regioner (#12).
+
+</details>
+
+## Målinger og beregning
 
 ### Første kort (#36)
 
@@ -370,21 +418,6 @@ Output i `data/<region>/`:
   importeret fra DAR og dækker det samme.
 - Basemap: OpenFreeMap eller anden nøglefri MapLibre-style.
 
-## Teknik
-- `pipeline/` — Python (pyosmium + numpy/scipy/shapely): parser pbf, bygger
-  routing-graf, markerer lyskryds-noder, beregner sammenhængskomponenter (øer).
-- `api/` — FastAPI: ruteberegning + adressesøgning. Serverer også frontend og data.
-- `web/` — MapLibre GL JS (Vite): ø-kortet + to adressefelter + ruten.
-
-Deployes på `lyskryds.mahoje.dk` via Dokploy (håndteres af orchestratoren).
-
-## Licens
-
-Koden er udgivet under **MIT** (se [`LICENSE`](LICENSE)). Kartografiske data er
-OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL — den licens gælder data,
-ikke koden. Basemap-tiles leveres af OpenFreeMap. Bidrag og forks er velkomne.
-
-
 ## API-hukommelse
 
 Målt før (a3029ab) og efter på Linux med `data/dk`, samme forudbyggede SQLite-adresseindeks som i Docker,
@@ -415,3 +448,9 @@ Gentag fra repoets rod uden at ændre de committede data:
 uv run python -m api.geocode data/dk/addresses.tsv.gz /tmp/lyskryds-maal.sqlite
 uv run python scripts/maal_ram.py /tmp/lyskryds-maal.sqlite
 ```
+
+## Licens
+
+Koden er udgivet under **MIT** (se [`LICENSE`](LICENSE)). Kartografiske data er
+OpenStreetMap, © OpenStreetMap-bidragydere, under ODbL. Den licens gælder data,
+ikke koden. Basemap-tiles leveres af OpenFreeMap. Bidrag og forks er velkomne.

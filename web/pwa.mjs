@@ -6,7 +6,7 @@ export function workerSource(version, paths) {
   return `const CACHE = ${JSON.stringify("lyskryds-" + version)};
 const SHELL = ${JSON.stringify(paths)};
 const STATIC = new Set(SHELL);
-const PAGES = new Set(["/", "/index.html", "/indsigt", "/indsigt.html"]);
+const PAGES = new Set(["/", "/index.html", "/indsigt", "/indsigt.html", "/om", "/om.html"]);
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -42,7 +42,7 @@ export function pwa() {
         .map(file => "/" + resolve(file.parentPath, file.name).slice(dir.length + 1))
         .filter(path => !path.endsWith(".br"))
         .filter(path => /^\/(assets\/|icons\/)/.test(path) ||
-          ["/index.html", "/indsigt.html", "/offline.html", "/manifest.webmanifest"].includes(path))
+          ["/index.html", "/indsigt.html", "/om.html", "/offline.html", "/manifest.webmanifest"].includes(path))
         .sort();
       writeFileSync(resolve(dir, "sw.js"), workerSource(randomUUID(), paths));
     },

@@ -58,6 +58,21 @@ def test_indsigt_uden_html():
     assert r.status_code == 308 and r.headers["location"] == "/indsigt.html"
 
 
+def test_om_uden_html():
+    r = TestClient(main.app).get("/om", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "/om.html"
+
+
+def test_robots_og_sitemap_naevner_alle_sider():
+    from pathlib import Path
+    public = Path(__file__).parent.parent / "web" / "public"
+    assert "Sitemap: https://lyskryds.mahoje.dk/sitemap.xml" in (public / "robots.txt").read_text("utf-8")
+    sitemap = (public / "sitemap.xml").read_text("utf-8")
+    for side in ("/", "/indsigt.html", "/om.html"):
+        assert f"<loc>https://lyskryds.mahoje.dk{side}</loc>" in sitemap
+        assert (public.parent / ("index.html" if side == "/" else side.lstrip("/"))).exists()
+
+
 def test_forkomprimerede_assets(client):
     url = "/assets/main-xyz.js"
     tags = {}
