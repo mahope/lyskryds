@@ -46,7 +46,8 @@ sammen. Inde i byerne deler lyskrydsene vejnettet op i tusindvis af små øer.
 - **Min position** som startpunkt, og klik på et lyskryds for adresse og OpenStreetMap-link.
 - **Danmark i tal:** de mest opdelte postdistrikter, flest lyskryds pr. 100 km vej og de
   største lyskryds-fri øer, med sortérbare tabeller.
-- **Lys og mørk tilstand**, som følger systemet eller dit eget valg.
+- **Lys og mørk tilstand**, som følger systemet eller dit eget valg, og et bundark på mobil,
+  der kan trækkes i tre højder.
 - **Installérbar som app** (PWA), tastaturgenveje (`/` og `?`) og tilgængelighed efter
   WCAG 2.2 AA.
 
@@ -123,13 +124,14 @@ nedenfor.
   Median fra containerstart til health 200: 6,4 → 4,7 s; første rute i Odense 77 → 73 ms
   (otte friske starter pr. image; et første forsøg uden sen opvarmning gjorde første rute
   langsommere, 135 → 156 ms).
+- Ventetilstande (#34): mens serveren varmer op efter en deploy, siger kortet det og prøver
+  selv igen; en offlinebesked står i panelets header, og rutefejl skelner mellem serverfejl,
+  timeout, manglende forbindelse og ingen rute, med Prøv igen ved de forbigående.
+- Bundark på mobil (#33): træk panelet mellem tre højder eller tryk på håndtaget; det holder
+  sig fri af kortkontrollerne og har altid mindst 64 px, så håndtaget kan nås.
 
 <details>
 <summary>Historik: milepæle</summary>
-
-- Venlige ventetilstande (#34): automatisk genforsøg ved opvarmning og forbindelsesfejl, synlig offline-besked og mulighed for at prøve ruteberegningen igen.
-
-- Mobil (#33): træk bundarket mellem tre højder, med større trykflader og plads til skærmens kanter; også på korte skærme kan panelet rulles.
 
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen Fyn (Fyn, Langeland, Tåsinge, Ærø).
