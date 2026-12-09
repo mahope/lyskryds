@@ -129,6 +129,8 @@ nedenfor.
 
 - Venlige ventetilstande (#34): automatisk genforsøg ved opvarmning og forbindelsesfejl, synlig offline-besked og mulighed for at prøve ruteberegningen igen.
 
+- Mobil (#33): træk bundarket mellem tre højder, med større trykflader og plads til skærmens kanter; også på korte skærme kan panelet rulles.
+
 - M0: skelet, Dockerfile og en "det virker"-side.
 - M1: data-pipeline for startregionen Fyn (Fyn, Langeland, Tåsinge, Ærø).
 - M2: ø-kortet (MapLibre GL + OpenFreeMap Positron), nabo-øer i hver sin farve og lyskryds

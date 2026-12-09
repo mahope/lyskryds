@@ -32,8 +32,9 @@ export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
 export function mapPadding(extra = 48): { top: number; right: number; bottom: number; left: number } {
   const panel = document.getElementById("panel")!.getBoundingClientRect();
   if (isMobile()) {
-    const bottom = Math.min(panel.height, window.innerHeight * 0.62);
-    return { top: extra, right: extra * 0.75, bottom: bottom + extra * 0.75, left: extra * 0.75 };
+    const bottom = panel.height;
+    const margin = Math.max(0, Math.min(extra, (panel.top - 32) / 2));
+    return { top: margin, right: extra * 0.75, bottom: bottom + margin, left: extra * 0.75 };
   }
   return { top: extra, right: extra + 40, bottom: extra + 24, left: panel.right + extra };
 }

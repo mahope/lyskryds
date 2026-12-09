@@ -358,32 +358,53 @@ body.has-route #about { display: none; }
 /* ---------- Mobil: bundark ---------- */
 @media (max-width: 720px) {
   #panel {
-    top: auto; right: 0; width: auto; max-height: 62dvh;
+    top: auto; right: 0; width: auto; height: var(--sheet-height, 50dvh);
+    --sheet-reserve: 132px;
+    max-height: calc(100dvh - env(safe-area-inset-top));
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
     border-right: 0; border-radius: 16px 16px 0 0;
     box-shadow: 0 -6px 28px rgb(20 23 28 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .panel-header { border-radius: 16px 16px 0 0; }
+  #panel.sheet-compact .panel-header { position: static; }
+  #panel.sheet-animate { transition: height 180ms ease-out; }
+  .panel-header { border-radius: 16px 16px 0 0; box-shadow: 0 1px 0 var(--line); }
   .connection-status { margin-inline: 16px; }
-  .masthead { padding: 18px 16px 12px; border-radius: 16px 16px 0 0; box-shadow: 0 1px 0 var(--line); margin-bottom: 4px; }
-  .masthead::before {
-    content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
-    width: 40px; height: 4px; border-radius: 2px; background: #c9ced5;
-  }
+  .masthead { padding: 12px 16px; border-radius: 16px 16px 0 0; }
+  #result { scroll-margin-top: 88px; }
   h1 { font-size: 1.25rem; }
   .tagline { font-size: 0.875rem; }
-  .panel-body { padding: 0 16px 16px; gap: 20px; }
+  .panel-body { padding: 4px 16px 16px; gap: 20px; }
   .sheet-toggle {
     display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px;
     border: 1.5px solid var(--line); border-radius: 22px; background: var(--paper);
-    font-size: 0.875rem; font-weight: 650; cursor: pointer;
+    font-size: 0.875rem; font-weight: 650; cursor: grab; touch-action: none; user-select: none;
+    min-width: 88px; justify-content: center;
   }
+  .sheet-toggle:active { cursor: grabbing; }
   .sheet-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: transform 150ms; }
-  .sheet-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+  .maplibregl-ctrl-group button, .maplibregl-ctrl-attrib-button { width: 44px !important; height: 44px !important; }
+  .maplibregl-ctrl-top-right { top: env(safe-area-inset-top); right: env(safe-area-inset-right); }
+  .maplibregl-ctrl-top-left { top: env(safe-area-inset-top); left: env(safe-area-inset-left); }
+  .maplibregl-ctrl-bottom-right { bottom: auto; top: env(safe-area-inset-top); right: calc(54px + env(safe-area-inset-right)); }
+  button, .check, .switch, summary, .credits a { min-width: 44px; min-height: 44px; }
+  .credits a { display: inline-flex; align-items: center; }
+  .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; min-width: 44px; padding: 0; }
+  .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show { padding: 0 8px 0 44px; max-width: calc(100vw - 80px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .maplibregl-ctrl-attrib-button { background-position: center; background-repeat: no-repeat; }
+  .maplibregl-ctrl-attrib a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  .pick-cancel { min-height: 44px; }
   .plate { min-width: 84px; min-height: 72px; }
   .plate-num { font-size: 2rem; }
-  .pick-hint { left: 16px; right: 16px; transform: none; max-width: none; justify-content: space-between; top: 12px; }
-  .opland-bar { left: 12px; right: 12px; transform: none; max-width: none; } /* bottom sættes over bundarket i opland.ts */
+  .pick-hint { left: calc(16px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); transform: none; max-width: none; justify-content: space-between; top: calc(112px + env(safe-area-inset-top)); }
+  /* På korte skærme del pladsen under kortkontrollerne med bundarket. */
+  .opland-bar, .pick-hint {
+    max-height: max(0px, calc((100dvh - env(safe-area-inset-top) - 140px) / 2));
+    overflow-y: auto;
+  }
+  .opland-bar > * { flex-shrink: 0; }
+  .opland-bar { left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); transform: none; max-width: none; } /* bottom sættes over bundarket i opland.ts */
 }
 
 /* ---------- Tastaturgenveje ---------- */

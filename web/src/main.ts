@@ -9,6 +9,7 @@ import { setupRoute } from "./route";
 import { signalDetails } from "./signal";
 import { parseMapHash, formatMapHash } from "./map-hash";
 import { waitForHealth } from "./network";
+import { setupSheet } from "./sheet";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -48,6 +49,8 @@ const healthy = waitForHealth((state) => {
       : "Ingen forbindelse til serveren. Vi prøver igen automatisk.";
 }).then(() => { warming.textContent = ""; });
 
+const setSheet = setupSheet();
+
 const map = new maplibregl.Map({
   container: "map",
   style: STYLE_URL[initialTheme],
@@ -74,15 +77,6 @@ map.addControl(new maplibregl.AttributionControl({ compact: true }), isMobile() 
 if (isMobile())
   map.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
 
-// Panelet kan klappes sammen på mobil, så kortet får hele skærmen.
-const toggle = document.getElementById("sheet-toggle") as HTMLButtonElement;
-const body = document.getElementById("panel-body")!;
-export function setSheet(open: boolean) {
-  body.hidden = !open;
-  toggle.setAttribute("aria-expanded", String(open));
-  toggle.querySelector("span")!.textContent = open ? "Skjul" : "Vis";
-}
-toggle.addEventListener("click", () => setSheet(body.hidden === true));
 const panel = document.getElementById("panel")!;
 document.querySelector(".skip-link")!.addEventListener("click", (e) => {
   e.preventDefault(); // #panel må ikke overskrive kortets position i URL'en
@@ -90,7 +84,7 @@ document.querySelector(".skip-link")!.addEventListener("click", (e) => {
   panel.focus();
   panel.scrollTop = 0;
 });
-const masthead = panel.querySelector(".masthead")!;
+const masthead = panel.querySelector(".panel-header")!;
 new ResizeObserver(() => {
   panel.style.setProperty("--masthead-height", `${masthead.getBoundingClientRect().height}px`);
 }).observe(masthead);
@@ -134,7 +128,7 @@ for (const { name, bounds } of Object.values(REGIONS)) {
   b.addEventListener("click", () => {
     if (isMobile()) {
       setSheet(false);
-      toggle.focus();
+      document.getElementById("sheet-toggle")!.focus();
     }
     map.fitBounds(bounds, { padding: mapPadding(24), animate: !reducedMotion() });
   });
