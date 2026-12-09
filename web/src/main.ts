@@ -8,6 +8,7 @@ import { setupOpland } from "./opland";
 import { setupRoute } from "./route";
 import { signalDetails } from "./signal";
 import { parseMapHash, formatMapHash } from "./map-hash";
+import { waitForHealth } from "./network";
 import { REGIONS } from "./regions";
 import { DEFAULT_LEVELS, tileZoomFor, tilesFor, type Levels } from "./tiles";
 import { fmtKm, isMobile, islandKm, mapPadding, nf, reducedMotion, totals } from "./util";
@@ -33,6 +34,19 @@ const initialView = parseMapHash(location.hash);
 const initialUrl = new URL(location.href);
 initialUrl.hash = initialView ? formatMapHash(initialView) : "";
 if (initialUrl.href !== location.href) history.replaceState(history.state, "", initialUrl);
+
+const offline = document.getElementById("offline-status")!;
+const warming = document.getElementById("warming-status")!;
+const syncOffline = () => { offline.textContent = navigator.onLine ? "" : "Du er offline"; };
+window.addEventListener("online", syncOffline);
+window.addEventListener("offline", syncOffline);
+syncOffline();
+
+const healthy = waitForHealth((state) => {
+  warming.textContent = state === "warming" ? "Kortet varmer op …"
+    : state === "error" ? "Serveren meldte en fejl. Vi prøver igen automatisk."
+      : "Ingen forbindelse til serveren. Vi prøver igen automatisk.";
+}).then(() => { warming.textContent = ""; });
 
 const map = new maplibregl.Map({
   container: "map",
@@ -133,6 +147,7 @@ const isStub = ["==", ["get", "id"], -1];
 map.once("load", async () => {
   // Første fuldt tegnede grundkort (målinger i scripts/maal-frontend.cjs).
   performance.mark("kort-klar");
+  await healthy;
   map.addSource("islands", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("signals", { type: "geojson", data: "/data/signals.geojson" });
 
@@ -280,6 +295,8 @@ map.once("load", async () => {
     for (const l of ["islands", "island-sel", "signals-heat", "signals", "opland-casing", "opland"]) map.setLayoutProperty(l, "visibility", v);
   });
 
+  islandsToggle.disabled = false;
+  document.getElementById("route-form")!.inert = false;
   setupRoute(map, {
     setSheet,
     preserveInitialView: initialView !== null,
@@ -364,7 +381,7 @@ type Stats = {
   region: string; lyskryds: number; veje_km: number; oer: number; oer_over_1km: number;
   stoerste_oe_km: number; stoerste_oe_andel: number; built: string;
 };
-fetch("/api/stats")
+healthy.then(() => fetch("/api/stats"))
   .then((r) => (r.ok ? (r.json() as Promise<Stats>) : Promise.reject()))
   .then((s) => {
     totals.km = s.veje_km;

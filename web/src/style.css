@@ -23,9 +23,12 @@ button { font: inherit; color: inherit; }
 }
 .panel-body { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 24px; padding: 0 24px 16px; flex: 1; }
 .panel-body[hidden] { display: none; }
+.connection-status { margin: 0 24px 12px; padding: 8px 12px; border-radius: var(--radius); background: var(--wash); color: var(--ink-2); font-size: 0.875rem; }
+.connection-status:empty { margin: 0; padding: 0; }
+.planner[inert] { opacity: 0.65; }
 
+.panel-header { position: sticky; top: 0; z-index: 3; flex: none; background: var(--paper); }
 .masthead {
-  position: sticky; top: 0; z-index: 3;
   display: flex; align-items: center; gap: 12px;
   padding: 20px 24px 16px; background: var(--paper);
 }
@@ -263,6 +266,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
   border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper);
   color: var(--ink); font: inherit; font-size: 16px;
 }
+.retry-route { flex: none; align-self: flex-start; }
 
 .alert { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--error-wash); color: var(--error); font-size: 0.875rem; }
 .alert strong { display: block; font-size: 1rem; margin-bottom: 2px; }
@@ -310,6 +314,7 @@ body.has-route #about { display: none; }
 .switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 150ms; }
 .switch input:checked + .switch-track { background: var(--go); }
 .switch input:checked + .switch-track::after { transform: translateX(16px); }
+.switch:has(input:disabled) { opacity: 0.65; cursor: default; }
 .switch input:focus-visible + .switch-track { outline: 3px solid var(--go); outline-offset: 2px; }
 
 .facts { border-top: 1px solid var(--line); padding-top: 4px; }
@@ -358,6 +363,8 @@ body.has-route #about { display: none; }
     box-shadow: 0 -6px 28px rgb(20 23 28 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
   }
+  .panel-header { border-radius: 16px 16px 0 0; }
+  .connection-status { margin-inline: 16px; }
   .masthead { padding: 18px 16px 12px; border-radius: 16px 16px 0 0; box-shadow: 0 1px 0 var(--line); margin-bottom: 4px; }
   .masthead::before {
     content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
