@@ -7,3 +7,9 @@ raw
 .git
 data/*/addresses.sqlite
 data/fyn
+tests
+web/src/**/*.test.ts
+scripts
+pipeline
+.pytest_cache
+.ruff_cache

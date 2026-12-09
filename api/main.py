@@ -10,6 +10,7 @@ import math
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from email.utils import formatdate
 from functools import lru_cache
@@ -98,18 +99,21 @@ def load_data() -> None:
     t0 = time.perf_counter()
     if (DATA_DIR / "stats.json").exists():
         STATS = json.loads((DATA_DIR / "stats.json").read_text(encoding="utf-8"))
-    if (DATA_DIR / "graph.npz").exists():
-        ROUTER = Router(DATA_DIR / "graph.npz")
-        ROUTER.warmup()
-    if (DATA_DIR / "addresses.tsv.gz").exists():
-        ADDR = AddressIndex(DATA_DIR / "addresses.tsv.gz")
-    TILES = IslandTiles(ROUTER) if ROUTER is not None else None
-    _tile_cached.cache_clear()
-    _tile_index_cached.cache_clear()
-    if TILES is not None and WARM_TILES:
-        # oversigten (et par sekunder for hele landet) er det første, alle besøgende
-        # henter: lav den før health melder klar, så de ikke laver den samtidig
-        _tile_cached(None, 0, 0).variant("gzip")
+    # Adresseindekset og vejgrafen er uafhængige; begge skal være klar før health.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        address_path = DATA_DIR / "addresses.tsv.gz"
+        address_job = pool.submit(AddressIndex, address_path) if address_path.exists() else None
+        if (DATA_DIR / "graph.npz").exists():
+            ROUTER = Router(DATA_DIR / "graph.npz")
+        TILES = IslandTiles(ROUTER) if ROUTER is not None else None
+        _tile_cached.cache_clear()
+        _tile_index_cached.cache_clear()
+        if TILES is not None and WARM_TILES:
+            # oversigten (et par sekunder for hele landet) er det første, alle besøgende
+            # henter: lav den før health melder klar, så de ikke laver den samtidig
+            _tile_cached(None, 0, 0).variant("gzip")
+        if address_job is not None:
+            ADDR = address_job.result()
     files = {}
     for name in DATA_FILES:
         cached = _data_cached(name)
@@ -121,6 +125,9 @@ def load_data() -> None:
     _oe_cached.cache_clear()
     _indsigt_cached.cache_clear()
     _opland_cached.cache_clear()
+    # Varm routeren op efter de øvrige indlæsninger, lige før health melder klar.
+    if ROUTER is not None:
+        ROUTER.warmup()
     READY = True
     log.info("Data loadet og varmet op på %.1f s", time.perf_counter() - t0)
     threading.Thread(target=_brotli_data, args=(files,), daemon=True, name="brotli-data").start()

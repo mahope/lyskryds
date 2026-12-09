@@ -58,3 +58,38 @@ def test_load_fejl_logges_og_health_forbliver_roed(monkeypatch, caplog):
         svar = asyncio.run(forloeb())
     assert svar.status_code == 503
     assert any(r.exc_info and "korrupt graf" in str(r.exc_info[1]) for r in caplog.records)
+
+
+def test_adresseindeks_og_router_loades_samtidig(monkeypatch):
+    adresse_startet = threading.Event()
+    graf_faerdig = threading.Event()
+    adresse_faerdig = threading.Event()
+    rigtig_index = main.AddressIndex
+    rigtig_router = main.Router.__init__
+    rigtig_warmup = main.Router.warmup
+
+    def indeks(*args):
+        adresse_startet.set()
+        assert graf_faerdig.wait(10), "Grafen blev ikke indlæst parallelt"
+        assert main.health().status_code == 503
+        resultat = rigtig_index(*args)
+        adresse_faerdig.set()
+        return resultat
+
+    def router(self, *args):
+        assert adresse_startet.wait(10)
+        rigtig_router(self, *args)
+        graf_faerdig.set()
+
+    def warmup(router):
+        assert adresse_faerdig.is_set(), "Routeren opvarmes før adresseindekset er klar"
+        assert main.health().status_code == 503
+        rigtig_warmup(router)
+
+    monkeypatch.setattr(main, "AddressIndex", indeks)
+    monkeypatch.setattr(main.Router, "__init__", router)
+    monkeypatch.setattr(main.Router, "warmup", warmup)
+    main.load_data()
+    assert main.READY
+    assert main.health()["status"] == "ok"
+    assert main.ADDR.search("Odense")

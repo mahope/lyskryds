@@ -118,6 +118,11 @@ nedenfor.
   `X-Forwarded-For`; Docker-imaget stoler på alle proxyer (`--forwarded-allow-ips=*`), fordi
   containeren kun kan nås gennem Traefik. Uden det ville alle besøgende dele Traefiks IP og
   ét fælles budget. En forfalsket header kan omgå grænsen, men ikke andet.
+- Docker (#40): kun runtime i slutimaget (1,57 → 1,24 GB, komprimeret 365 → 282 MB). Vejgraf
+  og adresseindeks indlæses samtidig, og routeren varmes op lige før health melder klar.
+  Median fra containerstart til health 200: 6,4 → 4,7 s; første rute i Odense 77 → 73 ms
+  (otte friske starter pr. image; et første forsøg uden sen opvarmning gjorde første rute
+  langsommere, 135 → 156 ms).
 
 <details>
 <summary>Historik: milepæle</summary>
