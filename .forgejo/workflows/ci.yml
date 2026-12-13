@@ -34,12 +34,12 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm install -g pnpm@12.23.0  # som packageManager i web/package.json og Dockerfile
       # pnpm 12 kræver nyere Node; installér først på Node 24, derefter cache.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
