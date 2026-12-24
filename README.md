@@ -9,7 +9,7 @@ kort, hvor meget af landet man kan køre rundt i uden et.
 [Om Lyskryds](https://lyskryds.mahoje.dk/om.html)
 
 Et lille, ikke-kommercielt hobbyprojekt fra [Mahoje](https://mahoje.dk). Gratis, uden
-reklamer, cookies eller sporing. Koden er MIT og ligger på
+reklamer og uden cookies. Koden er MIT og ligger på
 [GitHub](https://github.com/mahope/lyskryds).
 
 ![Ruten Nyborg-Middelfart uden et eneste lyskryds: 3 minutter og 2,1 km længere end den hurtigste rute, som har 5 lyskryds](docs/billeder/rute-lys.webp)
@@ -107,6 +107,13 @@ nedenfor.
 - Om-side (`/om.html`): hvad sitet er, data, privatliv og hvem der står bag. Adgangsloggen
   gemmer kun stien, ikke query-strengen med adresser, ruter og positioner (`UdenQuery`). `robots.txt` og
   `sitemap.xml` peger søgemaskiner på de tre sider.
+- Måling: de tre sider tæller sidevisninger med vores egen Umami (`stats.mahoje.dk`), uden
+  cookies og uden hændelser. Vite-tilføjelsen `web/maaling.mjs` sætter scripts ind i
+  produktionsbygget, og trackeren tæller kun på `lyskryds.mahoje.dk`. `web/public/maaling.js`
+  vasker alt, før det sendes: kun stien, sidens faste titel, henvisningens origin og sti og
+  korte værdier i `utm_source`, `utm_medium`, `utm_campaign` og `ref`. Adresser, rute og
+  kortudsnit i URL'en sendes aldrig. Én indlæsning er én sidevisning. Website-id'et ligger i
+  samme fil, så trackeren ikke kan sende noget, hvis vasken mangler.
 - Lys og mørk tilstand (#24) følger systemet eller et gemt valg, også på indsigt-siden.
 - PWA (#30): installérbar, med en offline-side; kort og ruter kræver net.
 - Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon.

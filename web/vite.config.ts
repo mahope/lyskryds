@@ -1,5 +1,6 @@
 import { brotliCompressSync, constants } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
+import { maaling } from "./maaling.mjs";
 import { pwa } from "./pwa.mjs";
 
 // Aktiverne har hash i filnavnet og ændres aldrig. Komprimér én gang ved build.
@@ -23,7 +24,7 @@ function compressedAssets(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [compressedAssets(), pwa()],
+  plugins: [compressedAssets(), maaling(), pwa()],
   build: {
     rolldownOptions: {
       input: { main: "index.html", indsigt: "indsigt.html", om: "om.html" },
