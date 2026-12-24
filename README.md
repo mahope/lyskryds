@@ -113,7 +113,8 @@ nedenfor.
   vasker alt, før det sendes: kun stien, sidens faste titel, henvisningens origin og sti og
   korte værdier i `utm_source`, `utm_medium`, `utm_campaign` og `ref`. Adresser, rute og
   kortudsnit i URL'en sendes aldrig. Én indlæsning er én sidevisning. Website-id'et ligger i
-  samme fil, så trackeren ikke kan sende noget, hvis vasken mangler.
+  samme fil, så trackeren ikke kan sende noget, hvis vasken mangler. CSP'en i
+  `api/security.py` tillader kun `stats.mahoje.dk` til script og kald.
 - Lys og mørk tilstand (#24) følger systemet eller et gemt valg, også på indsigt-siden.
 - PWA (#30): installérbar, med en offline-side; kort og ruter kræver net.
 - Delingskort (#31): danske beskrivelser, kortbillede og trafiklysikon.
