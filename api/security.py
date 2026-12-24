@@ -8,8 +8,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse
 
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "connect-src 'self' https://tiles.openfreemap.org; "
+    "default-src 'self'; script-src 'self' https://stats.mahoje.dk; style-src 'self' 'unsafe-inline'; "
+    "connect-src 'self' https://tiles.openfreemap.org https://stats.mahoje.dk; "
     "img-src 'self' data: blob: https://tiles.openfreemap.org; "
     "font-src 'self' https://tiles.openfreemap.org; worker-src blob: 'self'; "
     "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

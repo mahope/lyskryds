@@ -12,6 +12,10 @@ def test_sikkerhedsheadere(url):
     assert "frame-ancestors 'none'" in csp
     assert "worker-src blob: 'self'" in csp
     assert "https://tiles.openfreemap.org" in csp
+    direktiver = dict(d.strip().split(" ", 1) for d in csp.split(";"))
+    assert direktiver["script-src"] == "'self' https://stats.mahoje.dk"
+    assert direktiver["connect-src"] == "'self' https://tiles.openfreemap.org https://stats.mahoje.dk"
+    assert csp.count("stats.mahoje.dk") == 2  # kun script og kald
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "geolocation=(self)" in r.headers["permissions-policy"]
