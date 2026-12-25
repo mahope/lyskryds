@@ -8,8 +8,8 @@ COPY web/ ./
 RUN pnpm build
 
 # --- 2: byg Python-miljø og adresseindeks ---
-FROM python:3.14-slim AS python-build
-COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /usr/local/bin/uv
+FROM python:3.15-slim AS python-build
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock .python-version ./
@@ -22,7 +22,7 @@ RUN /app/.venv/bin/python -m api.geocode data/dk/addresses.tsv.gz data/dk/addres
 RUN /app/.venv/bin/python -m compileall -q api
 
 # --- 3: runtime (kun Python-miljø, API, data og statisk frontend) ---
-FROM python:3.14-slim
+FROM python:3.15-slim
 WORKDIR /app
 COPY --from=python-build /app/.venv ./.venv
 COPY --from=python-build /app/api ./api
