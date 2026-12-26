@@ -20,6 +20,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          prune-cache: true
       - run: uv sync --frozen
       - run: uv run pytest -q
       # kun pyflakes-reglerne (ubrugte imports, udefinerede navne); repoet har ingen stilregler
