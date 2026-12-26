@@ -258,7 +258,7 @@ Målt på hele Danmark (ms pr. rute, scipy alene → hybrid):
 
 ## Kør det
 
-Lokalt (Python 3.14 via `uv`, Node 24 + pnpm 12):
+Lokalt (Python 3.15 via `uv`, Node 24 + pnpm 12):
 
 ```sh
 uv sync                                  # API-afhængigheder
