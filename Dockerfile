@@ -1,7 +1,7 @@
 # --- 1: byg frontend ---
 FROM node:24-slim AS web
 WORKDIR /web
-RUN npm install -g pnpm@12.23.0
+RUN npm install -g pnpm@12.30.1
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
