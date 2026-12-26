@@ -14,9 +14,10 @@ function compressedAssets(): Plugin {
         for (const [name, asset] of Object.entries(bundle)) {
           if (!name.startsWith("assets/") || !/\.(js|css)$/.test(name)) continue;
           const raw = Buffer.from(asset.type === "chunk" ? asset.code : asset.source);
-          this.emitFile({ type: "asset", fileName: name + ".br", source: brotliCompressSync(raw, {
-            params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-          }) });
+          const br = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
+          // Meget små filer vokser af brotli; uden .br sender serveren originalen.
+          if (br.length >= raw.length) continue;
+          this.emitFile({ type: "asset", fileName: name + ".br", source: br });
         }
       },
     },
